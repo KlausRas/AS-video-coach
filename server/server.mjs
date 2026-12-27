@@ -29,6 +29,19 @@ const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');const route=url.pathname;
  if(req.method==='GET'&&route==='/app'){const u=user(req);if(!u){res.writeHead(302,{Location:'/portal'});return res.end()}const html=fs.readFileSync(path.join(root,'..','index.html'));res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(html)}
  if(req.method==='GET'&&route==='/client.mjs'){const js=fs.readFileSync(path.join(root,'client.mjs'));res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});return res.end(js)}
+ if(req.method==='GET'&&route==='/finalize.mjs'){
+  const u=user(req);
+  if(!u)return fail(res,403,'Access denied');
+  const js=fs.readFileSync(path.join(root,'finalize.mjs'));
+  res.writeHead(200,{
+    'Content-Type':'text/javascript; charset=utf-8',
+    'Cache-Control':'no-store',
+    'X-Content-Type-Options':'nosniff'
+  });
+  return res.end(js);
+}
+ 
+ 
  if(req.method==='GET'&&route==='/aalborg-svoemmeklub-logo.jpg'){const image=fs.readFileSync(path.join(root,'..','aalborg-svoemmeklub-logo.jpg'));res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=3600'});return res.end(image)}
  if(req.method==='GET'&&route==='/portal'){const html=fs.readFileSync(path.join(root,'portal.html'));res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(html)};
  if(req.method==='GET'&&route==='/api/health')return json(res,200,{ok:true,mode:'local-prototype'});
