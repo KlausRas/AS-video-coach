@@ -15,3 +15,7 @@
 9. **Hjælp:** Åbn Hjælp eller Vis mig hvordan i appens topmenu.
 
 **Vigtigt:** Brug ikke rigtige svømmervideoer før der er etableret sikker backend, trænergodkendelse, privat lagring, sletteprocedure og klubbens behandlingsgrundlag.
+
+## v0.9: Test af sammenkoblet app
+
+Start den lokale backend som beskrevet i `server/README.md`. Log ind på `http://127.0.0.1:8787/portal` og åbn derefter `/app`. Vælg svømmer, upload en testvideo eller vælg en fra arkivet, udfør analysen og gem. Gemte analyser tilhører den valgte svømmer. Denne testfunktion kræver en lokal Node-server og fungerer ikke via GitHub Pages. Brug kun fiktive profiler og videoer.

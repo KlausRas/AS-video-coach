@@ -22,3 +22,10 @@
 - Senere: klubbens eget teknikøvelsesbibliotek og kontrolleret AI-assistance.
 
 Inspireret af GoSwims funktionelle idéer om hurtig tagregistrering, data og trænerfeedback, uden at kopiere kode eller materiale.
+
+## v0.9 lokal integration
+- [x] Loginportal koblet til analysesiden på lokal Node-server.
+- [x] Privat videoarkiv og upload fra analysesiden.
+- [x] Gem annoteret PNG, kommentarer, målinger og rotationsregler på serveren.
+- [ ] Ende-til-ende-test i Safari og på iPhone.
+- [ ] Produktionssikker hosting, autentifikation, CSRF-beskyttelse, backup/sletning og databeskyttelsesvurdering.
