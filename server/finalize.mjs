@@ -1,0 +1,20 @@
+// v0.9.4 integration: load alongside the existing server/client.mjs
+// This module handles the finalize event. Existing client.mjs must expose selected video via window.asSelectedVideoId.
+const api=async(route,opts)=>{const r=await fetch(route,{credentials:'same-origin',...opts});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Serverfejl');return j};
+window.addEventListener('swim:save-final',async event=>{
+ const {analysis,resolve,reject}=event.detail;
+ try{
+  const videoId=window.asSelectedVideoId?.();
+  if(!videoId)throw Error('Vælg en video fra serverarkivet først');
+  const user=(await api('/api/me')).user;
+  if(!['trainer','chief'].includes(user.role))throw Error('Kun godkendte trænere kan gemme analyser');
+  const videos=(await api('/api/videos')).videos;
+  const video=videos.find(v=>v.id===videoId);
+  if(!video||video.swimmerId!==document.getElementById('person').value)throw Error('Video og svømmerprofil stemmer ikke overens');
+  const payload={videoId,comment:analysis.comment||'',image:analysis.image,rotationRules:analysis.rotationRules||[]};
+  const saved=await api('/api/analyses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(!saved.analysis?.id)throw Error('Serveren bekræftede ikke analysen');
+  document.getElementById('refreshSaved')?.click();
+  resolve({saved:true,id:saved.analysis.id});
+ }catch(e){reject(e)}
+});
