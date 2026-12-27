@@ -1,6 +1,7 @@
 // Runs only when served by the local backend at /app. Standalone GitHub Pages remains demo.
 if(location.pathname==='/app'){
  const $=id=>document.getElementById(id);let me=null,videoId=null,swimmers=[],archiveVideos=[],loadedUrl=null;
+ window.asSelectedVideoId=()=>videoId;
  const say=s=>$('syncStatus').textContent=s;
  async function api(route,opts={}){const r=await fetch(route,{credentials:'same-origin',...opts});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Server error');return j}
  async function init(){try{me=(await api('/api/me')).user}catch{location.replace('/portal');return}
