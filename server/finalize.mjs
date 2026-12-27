@@ -7,14 +7,14 @@ window.addEventListener('swim:save-final',async event=>{
   const videoId=window.asSelectedVideoId?.();
   if(!videoId)throw Error('Vælg en video fra serverarkivet først');
   const user=(await api('/api/me')).user;
-  if(!['trainer','chief'].includes(user.role))throw Error('Kun godkendte trænere kan gemme analyser');
+  if(user.role!=='trainer'||!user.approved)throw Error('Kun godkendte trænere kan gemme analyser');
   const videos=(await api('/api/videos')).videos;
-  const video=videos.find(v=>v.id===videoId);
-  if(!video||video.swimmerId!==document.getElementById('person').value)throw Error('Video og svømmerprofil stemmer ikke overens');
-  const payload={videoId,comment:analysis.comment||'',image:analysis.image,rotationRules:analysis.rotationRules||[]};
+  const video=videos.find(v=>v.ref===videoId);
+  if(!video||video.swimmerRef!==document.getElementById('person').value)throw Error('Video og svømmerprofil stemmer ikke overens');
+  const payload={videoRef:videoId,comment:analysis.comment||'',image:analysis.image,rotationRules:analysis.rotationRules||[]};
   const saved=await api('/api/analyses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  if(!saved.analysis?.id)throw Error('Serveren bekræftede ikke analysen');
+  if(!saved.analysis?.ref)throw Error('Serveren bekræftede ikke analysen');
   document.getElementById('refreshSaved')?.click();
-  resolve({saved:true,id:saved.analysis.id});
+  resolve({saved:true,id:saved.analysis.ref});
  }catch(e){reject(e)}
 });
