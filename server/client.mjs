@@ -94,12 +94,12 @@ if (location.pathname === '/app') {
       personSelect.add(
         new Option(
           `${swimmer.name} · ${swimmer.team || 'Intet hold'}`,
-          swimmer.id
+          swimmer.ref
         )
       );
     }
 
-    if (matches.some(swimmer => swimmer.id === previous)) {
+    if (matches.some(swimmer => swimmer.ref === previous)) {
       personSelect.value = previous;
     }
 
@@ -147,7 +147,7 @@ if (location.pathname === '/app') {
   archiveLabel.after(archiveSummary);
 
   function swimmerName(id) {
-    return swimmers.find(swimmer => swimmer.id === id)?.name
+    return swimmers.find(swimmer => swimmer.ref === id)?.name
       || 'Svømmer';
   }
 
@@ -159,21 +159,21 @@ if (location.pathname === '/app') {
     const visible = archiveVideos
       .filter(video => {
         const swimmer = swimmers.find(
-          item => item.id === video.swimmerId
+          item => item.ref === video.swimmerRef
         );
 
         if (me.role !== 'swimmer' && team && !swimmer) {
           return false;
         }
 
-        const name = swimmerName(video.swimmerId);
+        const name = swimmerName(video.swimmerRef);
 
         return name.toLocaleLowerCase('da-DK').includes(query);
       })
       .sort((a, b) => {
         if (videoSort.value === 'name') {
-          return swimmerName(a.swimmerId).localeCompare(
-            swimmerName(b.swimmerId), 'da-DK'
+          return swimmerName(a.swimmerRef).localeCompare(
+            swimmerName(b.swimmerRef), 'da-DK'
           );
         }
 
@@ -190,19 +190,19 @@ if (location.pathname === '/app') {
     );
 
     for (const video of visible) {
-      const name = swimmerName(video.swimmerId);
+      const name = swimmerName(video.swimmerRef);
       const date = formatDate(video.createdAt);
       const size = Math.round(video.bytes / 1024 / 1024 * 10) / 10;
 
       $('archive').add(
         new Option(
           `${name} · ${date} · ${size} MB`,
-          video.id
+          video.ref
         )
       );
     }
 
-    if (visible.some(video => video.id === selected)) {
+    if (visible.some(video => video.ref === selected)) {
       $('archive').value = selected;
     }
 
@@ -238,7 +238,7 @@ if (location.pathname === '/app') {
     const selected = $('person').value;
 
     const rows = savedAnalyses
-      .filter(analysis => analysis.swimmerId === selected)
+      .filter(analysis => analysis.swimmerRef === selected)
       .sort((a, b) =>
         String(b.createdAt || '').localeCompare(
           String(a.createdAt || '')
@@ -281,7 +281,7 @@ if (location.pathname === '/app') {
         const image = document.createElement('img');
 
         image.src = '/api/analyses/' +
-          encodeURIComponent(analysis.id) + '/image';
+          encodeURIComponent(analysis.ref) + '/image';
 
         image.alt = 'Gemt annoteret stilbillede';
         image.loading = 'lazy';
@@ -305,7 +305,7 @@ if (location.pathname === '/app') {
           await loadArchive();
 
           const option = [...$('archive').options].find(
-            item => item.value === analysis.videoId
+            item => item.value === analysis.videoRef
           );
 
           if (!option) {
@@ -313,7 +313,7 @@ if (location.pathname === '/app') {
             return;
           }
 
-          $('archive').value = analysis.videoId;
+          $('archive').value = analysis.videoRef;
 
           window.asPendingRotationRules =
             analysis.rotationRules || [];
@@ -376,15 +376,15 @@ if (location.pathname === '/app') {
 
       videoId = id;
 
-      const entry = archiveVideos.find(item => item.id === id);
+      const entry = archiveVideos.find(item => item.ref === id);
 
       if (entry) {
         const option = [...$('person').options].find(
-          item => item.value === entry.swimmerId
+          item => item.value === entry.swimmerRef
         );
 
         if (option) {
-          $('person').value = entry.swimmerId;
+          $('person').value = entry.swimmerRef;
           renderSaved();
         }
       }
@@ -397,9 +397,9 @@ if (location.pathname === '/app') {
 
   async function uploadVideo(event) {
     const file = event.target.files?.[0];
-    const swimmerId = $('person').value;
+    const swimmerRef = $('person').value;
 
-    if (!file || !swimmerId) return;
+    if (!file || !swimmerRef) return;
 
     videoId = null;
 
@@ -410,8 +410,8 @@ if (location.pathname === '/app') {
 
     try {
       const result = await api(
-        '/api/videos?swimmerId=' +
-          encodeURIComponent(swimmerId),
+        '/api/videos?swimmerRef=' +
+          encodeURIComponent(swimmerRef),
         {
           method: 'POST',
           headers: { 'Content-Type': file.type },
@@ -419,7 +419,7 @@ if (location.pathname === '/app') {
         }
       );
 
-      videoId = result.video.id;
+      videoId = result.video.ref;
 
       await loadArchive();
 
@@ -435,7 +435,8 @@ if (location.pathname === '/app') {
     if (
       !videoId ||
       !me ||
-      !['trainer', 'chief'].includes(me.role)
+      me.role !== 'trainer' ||
+      !me.approved
     ) return;
 
     const analysis = window.asLatestAnalysis?.();
@@ -443,12 +444,12 @@ if (location.pathname === '/app') {
     if (!analysis) return;
 
     const entry = archiveVideos.find(
-      video => video.id === videoId
+      video => video.ref === videoId
     );
 
     if (
       entry &&
-      entry.swimmerId !== $('person').value
+      entry.swimmerRef !== $('person').value
     ) {
       say('Video og svømmerprofil stemmer ikke overens.');
       return;
@@ -456,7 +457,7 @@ if (location.pathname === '/app') {
 
     try {
       const payload = {
-        videoId,
+        videoRef: videoId,
         comment: analysis.comment || '',
         rotationRules: analysis.rotationRules || [],
         image: analysis.image
@@ -472,7 +473,7 @@ if (location.pathname === '/app') {
 
       say(
         'Analyse gemt på serveren: ' +
-        result.analysis.id.slice(0, 8)
+        result.analysis.ref.slice(0, 8)
       );
 
       await loadSaved();
