@@ -47,3 +47,9 @@ Ved lokal drift på Node.js-serveren åbnes `/portal` til login og `/app` til an
 - Åbn tilknyttet video og genindlæs rotationsintervaller fra en gemt analyse. Gemte tegninger vises som billede, ikke som redigerbare vektorer.
 - Videoer starter uden lyd. Rotation ændrer visningen og ikke originalfilen; videoer med orienteringsskift skal kontrolleres manuelt.
 - Backendens adgangskontrol er testet via API; Safari/iPhone-test er endnu ikke udført.
+
+## v0.9.2: Navigation og mobilbetjening
+- Tidsbaseret navigation har nu direkte indtastning af sekunder og bekræfter positionen efter browserens `seeked`-hændelse.
+- Pointertegning ignorerer ekstra samtidige berøringer og afslutter den aktive berøring sikkert.
+- Hjælpetekst forklarer rotation ved skiftende kameraorientering; gemte rotationsregler genindlæses efter videoindlæsning.
+- Vigtigt: Frame-eksakt navigation er fortsat ikke garanteret. Safari på Mac/iPhone kræver praktisk afprøvning.

@@ -36,3 +36,9 @@ Inspireret af GoSwims funktionelle idéer om hurtig tagregistrering, data og tr�
 - [x] Bevar lyd fra som standard og rotationsfunktioner fra v0.9.
 - [ ] Browserbaseret ende-til-ende-test i Safari/iPhone, inkl. blandet portræt/landskab.
 - [ ] Hærdning af sikkerhed og reel produktionsdrift.
+
+## v0.9.2
+- [x] Søg til videoposition i sekunder med seek-bekræftelse.
+- [x] Enkelt-touch pointerstyring og forbedret nulstilling ved afbrydelse.
+- [x] Indlæs rotationsregler efter arkivvideo er hentet.
+- [ ] Ægte frame-eksakt dekodning og browserbaserede Safari-tests.

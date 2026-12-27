@@ -22,3 +22,6 @@ Start den lokale backend som beskrevet i `server/README.md`. Log ind på `http:/
 
 ## Gemte analyser (v0.9.1)
 På den lokale `/app`-side: vælg en svømmer og klik **Opdatér analyser**. Tidligere kommentarer og annoterede stilbilleder vises under **Gemte analyser på serveren**. Klik **Åbn video og rotationsregler** for at åbne den tilhørende video og anvende gemte rotationsintervaller. Tidligere tegninger er gemt i PNG og kan ikke redigeres enkeltvis. Brug kun testdata.
+
+## v0.9.2: Find en sekvens præcist
+Indtast antal sekunder under **Spring til tidspunkt**, og tryk **Spring til tid**. Alternativt bruges knapperne **Billede** med korrekt FPS. Vent på visningen af den søgte position, før du tager et stilbillede. Navigationen er tidsbaseret og kan afvige fra præcise videoframes. Ved orienteringsskift: åbn **Avanceret analyse**, drej visningen og gem start- og sluttidspunkt for hvert rotationsinterval. Ved tegning på iPhone skal én finger anvendes ad gangen.
