@@ -1,0 +1,22 @@
+# Ændringslog
+
+## v0.9.6 - lokal testkandidat
+- Markeringer på stilbilleder beholder deres visuelle størrelse ved zoom.
+- Afslut og gem flyttet nederst.
+- Hold frem/tilbage inde for gentagne billedspring; enkeltklik bevaret.
+- Før/Efter: separate zoomskydere og X/Y-forskydning.
+- Stilbillede kan gemmes med kommentar eller markering, men ikke uden begge.
+- Serverintegration via finalize.mjs og patchscript. Permanent lagring kræver lokal backend.
+
+- Native video controls removed from rotated video; separate unrotated play/pause, scrubber and time display placed below video.
+
+## v0.9.7 - visual polish
+- Unified speed, frame-step, FPS, sound and rotation controls in one toolbar.
+- Professional light interface with rounded cards, clear focus/active states, improved button contrast.
+- Styling inspired by visible palette cues in the supplied bundled guideline; full guideline content was not extractable as static HTML.
+
+- Moved Capture still into main toolbar before rotation controls. Sound button now follows Reset rotation.
+
+- Foer/efter: zoom, vandret og lodret justering samlet i hver sin tydelige gruppe.
+
+- Removed nonfunctional guided tour button and associated code. Help retained.
