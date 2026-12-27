@@ -1,9 +1,14 @@
-# SWIM ANALYTICS v0.2 (udvidet)
+# SWIM ANALYTICS v0.3
 
 Prototype til Aalborg Svømmeklub.
 
 ## Start
 Åbn `index.html` i browseren, eller publicér filen i roden af GitHub Pages-repositoriet.
+
+## Nyt i v0.3
+- Tagfrekvens og eventuel hastighed gemmes sammen med analysen i den aktuelle session
+- Sammenligning tillader kun samme svømmer og har manuel vandret/lodret justering og zoom af efter-billedet
+- Justering er visuel og ændrer ikke den gemte original
 
 ## Udvidet i denne udgave
 - Start/slut-markører direkte i videoen til tidsmåling af komplette tagcyklusser
@@ -37,3 +42,6 @@ Kun lokal demo uden server, login, godkendelser, permanent lagring eller sikker 
 
 ## Klublogo
 Det originale logo er indsat i appens header og som favicon fra filen `aalborg-svoemmeklub-logo.jpg`. Logoet er leveret af projektets bruger og skal kun anvendes med klubbens tilladelse. Filen skal uploades sammen med `index.html` til samme mappe.
+
+## Prioriteret plan
+Se `ROADMAP.md` for de kommende udviklingsfaser og de konkrete GoSwim-inspirerede forbedringer. Inspirationen er funktionel; vi kopierer ikke GoSwims kode, videoer eller design.

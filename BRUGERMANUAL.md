@@ -1,6 +1,6 @@
 # SWIM ANALYTICS: Brugermanual for trænere
 
-**Version:** 0.2, udvidet prototype  
+**Version:** 0.3, udvidet prototype  
 **Samarbejde:** Aalborg Svømmeklub  
 **Målgruppe:** Trænere på AS1, AS2, AS3 og AS4
 
@@ -65,7 +65,7 @@ Eksempel: 5 cyklusser på 8 sekunder = 37,5 cyklusser/minut. Definitionen af en 
 3. Vælg **Side om side** for at se begge stilbilleder samtidigt.
 4. Vælg **Før/efter-skyder** for at trække en grænse mellem de to billeder.
 
-Vælg helst samme bevægelsesfase og kameravinkel. Automatisk justering af billeder er endnu ikke implementeret.
+Vælg helst samme bevægelsesfase og kameravinkel. Brug skyderne til at flytte efter-billedet vandret og lodret og ændre dets zoom. Justeringen er manuel, og en god sammenligning kræver samme kameravinkel.
 
 ## 7. Hvad er endnu ikke klar?
 
@@ -74,7 +74,7 @@ Vælg helst samme bevægelsesfase og kameravinkel. Automatisk justering af bille
 - Permanent privat videolagring, backup- og sletteprocedure.
 - Præcis frame-navigation på tværs af alle videofiler.
 - Automatisk genkendelse af tagcyklusser og AI-analyse.
-- Permanent lagring af frekvensmålinger og sammenligninger.
+- Permanent lagring af frekvensmålinger og sammenligninger. Målinger gemmes kun midlertidigt sammen med den enkelte analyse.
 
 ## 8. Privatliv og klubbrug
 
