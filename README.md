@@ -1,47 +1,44 @@
-# SWIM ANALYTICS v0.3
+# Lokal backend-prototype (ikke produktionsklar)
 
-Prototype til Aalborg Svømmeklub.
+Denne Node.js-server bruger kun indbyggede moduler og demonstrerer:
+- Svømmerprofil med fornavn, efternavnsinitial, hold og 12-tegns tilfældig kode.
+- Træneransøgning, cheftrænergodkendelse og holdtrænergodkendelse af svømmere.
+- Login med scrypt-hashede hemmeligheder, HttpOnly-session-cookie og simpel rate limiting.
+- Privat lokal videolagring, adgangskontrol på API-ruter, metadata og analyseskrivning.
+- Sletning af profil og tilknyttede filer og analyser fra aktivt lager.
 
-## Start
-Åbn `index.html` i browseren, eller publicér filen i roden af GitHub Pages-repositoriet.
+## Start (kun på egen computer)
 
-## Nyt i v0.3
-- Tagfrekvens og eventuel hastighed gemmes sammen med analysen i den aktuelle session
-- Sammenligning tillader kun samme svømmer og har manuel vandret/lodret justering og zoom af efter-billedet
-- Justering er visuel og ændrer ikke den gemte original
+1. Installer Node.js 22+.
+2. Sæt miljøvariablen `AS_CHIEF_PASSWORD` til en unik adgangskode på mindst 16 tegn.
+3. Kør `node server/server.mjs` fra projektmappen.
+4. API kører kun på `http://127.0.0.1:8787`.
 
-## Udvidet i denne udgave
-- Start/slut-markører direkte i videoen til tidsmåling af komplette tagcyklusser
-- Automatisk overførsel af intervallets varighed til frekvensberegneren
-- Sammenligning af to gemte analyser side om side eller med interaktiv før/efter-skyder
-- Billedsammenligning gælder kun stilbilleder i den aktuelle browsersession
+API'en har **ikke** endnu en fuldt integreret login- og uploadskærm. `index.html` er stadig den lokale videoanalyseprototype. API'et er et separat udviklingsgrundlag, som skal forbindes med frontend i næste sprint.
 
-## Nyt i v0.2
-- Vinkelmåling med tre klik (første punkt, toppunkt, sidste punkt)
-- Cirkler, streger og pile i valgfri farve
-- Zoom 100-300 % på stilbillede og markeringer
-- Gem annoteret stilbillede uden zoom sammen med kommentar i midlertidig analysehistorik
+## Eksempler på API-ruter
 
-## Bevaret fra v0.1
-- Lokal videoupload, afspilning, slowmotion og omtrentlig billednavigation
-- Udtræk af stilbillede og manuel beregning af tagfrekvens, taglængde og hastighed
-- Demoprofiler for AS1-AS4
+- `POST /api/register/swimmer` med JSON `{ "first":"Emma", "initial":"N", "team":"AS1" }`. Svaret indeholder en engangsvist 12-tegns kode og et profil-ID.
+- `POST /api/register/trainer` med `{ "name":"Trænernavn", "team":"AS1", "password":"en-lang-unik-adgangskode" }`.
+- `POST /api/login` med `{ "identifier":"profil-ID", "secret":"kode-eller-adgangskode" }`.
+- `GET /api/pending`, `POST /api/approve/ID`, `GET /api/swimmers?team=AS1`.
+- `POST /api/videos?swimmerId=ID` med rå videobytes og `Content-Type: video/mp4`, `video/webm` eller `video/quicktime` (maks. 150 MB).
+- `GET /api/videos`, `GET /api/videos/ID/file`.
+- `POST /api/analyses`, `GET /api/analyses`.
+- `DELETE /api/swimmers/ID` for svømmeren selv eller cheftræner.
 
-## Begrænsninger
-Kun lokal demo uden server, login, godkendelser, permanent lagring eller sikker profilsletning. Brug ikke personoplysninger eller optagelser af rigtige svømmere. Billednavigation er tidsbaseret og ikke garanteret frame-præcis. Vinkelmålinger er todimensionelle og afhænger af kameravinklen.
+## Før rigtig brug: Vigtige mangler
 
-## Næste udvikling
-- Markering af tagcyklusser direkte på videoens tidslinje
-- Før/efter-sammenligning med skyder
-- Sikker backend, roller, godkendelser og sletning inden brug med rigtige svømmere
+**Må ikke deployeres som produktionssystem eller eksponeres på internettet.** Der mangler bl.a.:
+- Rigtig database med transaktioner og sikker migrations-/backupstrategi. JSON-filen er kun til udvikling.
+- HTTPS via korrekt konfigureret reverse proxy, CSRF-beskyttelse, stærkere sessionhåndtering og MFA for trænere.
+- Dokumenteret autorisation for klubbens cheftræner, revisionsspor, rate limiting på tværs af instanser, sikker recovery af svømmerkoder.
+- Videovalidering på filindhold, streaming-upload og antivirus-/malwarekontrol. `Content-Type` alene er utilstrækkeligt.
+- Børne-/forældreadgang, dokumentation af klubbens samtykkeproces og databehandleraftaler.
+- Reelt fuld sletning på tværs af backup, cache, afledte filer og logs.
+- End-to-end sikkerhedstest og penetrationstest før pilot.
 
-## Hjælp og brugermanual
-- Hjælp-panelet åbnes direkte i appen via **❓ Hjælp og manual**.
-- **Vis mig hvordan** starter en guidet introduktion med fremhævede kontroller.
-- Den separate fil `BRUGERMANUAL.md` beskriver alle aktuelle funktioner og begrænsninger.
+**Data opbevares i `server/private-data/` og må aldrig committes til GitHub.**
 
-## Klublogo
-Det originale logo er indsat i appens header og som favicon fra filen `aalborg-svoemmeklub-logo.jpg`. Logoet er leveret af projektets bruger og skal kun anvendes med klubbens tilladelse. Filen skal uploades sammen med `index.html` til samme mappe.
-
-## Prioriteret plan
-Se `ROADMAP.md` for de kommende udviklingsfaser og de konkrete GoSwim-inspirerede forbedringer. Inspirationen er funktionel; vi kopierer ikke GoSwims kode, videoer eller design.
+## Lokal testside
+Åbn `http://127.0.0.1:8787/portal` efter opstart. Siden demonstrerer profiloprettelse, træneransøgning, login, godkendelser, upload, afspilning og sletning med **fiktive data**. Cheftrænerens profil-ID kan findes i den lokale `server/private-data/db.json` efter første opstart. Del aldrig denne fil eller adgangskoder. Dette er endnu ikke koblet til analysefunktionerne i `index.html`.
