@@ -41,3 +41,9 @@ Der er nu et særskilt `server/`-projekt med API og lokal testside til svømmero
 Ved lokal drift på Node.js-serveren åbnes `/portal` til login og `/app` til analyse. En godkendt træner kan vælge svømmer, uploade eller åbne privat video og gemme stilbillede, kommentar, målinger og rotationsintervaller til serveren. Backend gemmer analysebilleder separat og kontrollerer adgang. GitHub Pages er fortsat kun en lokal browserdemo uden denne integration.
 
 **Kun testdata:** Backend er en udviklingsprototype, ikke godkendt til rigtige svømmerdata. Mangler bl.a. produktionshosting, HTTPS, sessionsikkerhed, CSRF-beskyttelse, sikker backup og driftstest. Upload aldrig `server/private-data` eller adgangskoder til GitHub.
+
+## v0.9.1
+- Gemte analyser vises pr. svømmer med kommentarer og annoterede stilbilleder på den lokale `/app`-side.
+- Åbn tilknyttet video og genindlæs rotationsintervaller fra en gemt analyse. Gemte tegninger vises som billede, ikke som redigerbare vektorer.
+- Videoer starter uden lyd. Rotation ændrer visningen og ikke originalfilen; videoer med orienteringsskift skal kontrolleres manuelt.
+- Backendens adgangskontrol er testet via API; Safari/iPhone-test er endnu ikke udført.

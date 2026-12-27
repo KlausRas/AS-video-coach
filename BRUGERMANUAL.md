@@ -19,3 +19,6 @@
 ## v0.9: Test af sammenkoblet app
 
 Start den lokale backend som beskrevet i `server/README.md`. Log ind på `http://127.0.0.1:8787/portal` og åbn derefter `/app`. Vælg svømmer, upload en testvideo eller vælg en fra arkivet, udfør analysen og gem. Gemte analyser tilhører den valgte svømmer. Denne testfunktion kræver en lokal Node-server og fungerer ikke via GitHub Pages. Brug kun fiktive profiler og videoer.
+
+## Gemte analyser (v0.9.1)
+På den lokale `/app`-side: vælg en svømmer og klik **Opdatér analyser**. Tidligere kommentarer og annoterede stilbilleder vises under **Gemte analyser på serveren**. Klik **Åbn video og rotationsregler** for at åbne den tilhørende video og anvende gemte rotationsintervaller. Tidligere tegninger er gemt i PNG og kan ikke redigeres enkeltvis. Brug kun testdata.

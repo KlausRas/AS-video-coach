@@ -29,3 +29,10 @@ Inspireret af GoSwims funktionelle idéer om hurtig tagregistrering, data og tr�
 - [x] Gem annoteret PNG, kommentarer, målinger og rotationsregler på serveren.
 - [ ] Ende-til-ende-test i Safari og på iPhone.
 - [ ] Produktionssikker hosting, autentifikation, CSRF-beskyttelse, backup/sletning og databeskyttelsesvurdering.
+
+## v0.9.1
+- [x] Liste over gemte analyser pr. svømmer.
+- [x] Genåbn tilhørende video og rotationsintervaller.
+- [x] Bevar lyd fra som standard og rotationsfunktioner fra v0.9.
+- [ ] Browserbaseret ende-til-ende-test i Safari/iPhone, inkl. blandet portræt/landskab.
+- [ ] Hærdning af sikkerhed og reel produktionsdrift.
