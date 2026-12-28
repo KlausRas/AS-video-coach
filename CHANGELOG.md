@@ -34,3 +34,11 @@
 - Tilføjer permanent status Ny, Set og Arkiveret på analyser.
 - Viser svømmerens analyseoversigt med feedback, status, videotitel og åbne/arkivér handlinger.
 - Udvider serverautorisation og isolerede tests.
+
+## v0.9.12 - sammenligning af analyser over tid
+
+- Sammenligner to gemte analyser fra den samme svømmer på tværs af videoer og datoer.
+- Tilføjer side-om-side-visning og en mus-/touch-kompatibel før/efter-skyder.
+- Bevarer uafhængig zoom og vandret/lodret forskydning, når visningen skifter.
+- Viser feedback og sammenlignelige målinger side om side med tydelig markering af manglende data.
+- Håndhæver samme-svømmer og eksisterende serverautorisation i et dedikeret sammenlignings-API.

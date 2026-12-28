@@ -452,6 +452,323 @@ if (location.pathname === '/app') {
       }
       host.append(card);
     }
+
+    const comparison = ensureComparisonUI();
+    comparison.refreshComparisonOptions();
+  }
+
+  // Server-backed analysis comparison for the selected swimmer.
+  function ensureComparisonUI() {
+    if ($('analysisCompare')) return $('analysisCompare');
+
+    const style = document.createElement('style');
+    style.textContent = `
+      #analysisCompare{margin-top:18px;border-top:1px solid #d7d4cc;padding-top:16px}
+      .compare-selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .compare-selectors label{margin:0}
+      .compare-mode{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+      .compare-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      .compare-frame{position:relative;height:280px;border-radius:12px;overflow:hidden;background:#091d2d;border:1px solid #d7d4cc}
+      .compare-frame h3{position:absolute;z-index:5;left:10px;top:8px;margin:0;padding:5px 8px;border-radius:7px;background:rgba(9,29,45,.88);color:#fff}
+      .compare-frame img,.compare-overlay img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:center;pointer-events:none}
+      .compare-overlay{position:relative;height:330px;overflow:hidden;border-radius:12px;background:#091d2d;border:1px solid #d7d4cc;touch-action:pan-y}
+      .compare-overlay h3{position:absolute;z-index:8;margin:0;left:10px;top:8px;padding:5px 8px;border-radius:7px;background:rgba(9,29,45,.88);color:#fff}
+      .compare-overlay .after-layer{position:absolute;inset:0;overflow:hidden;clip-path:inset(0 50% 0 0)}
+      .compare-adjustments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+      .compare-adjustment{border:1px solid #d7d4cc;border-radius:12px;padding:10px}
+      .compare-adjustment label{display:grid;grid-template-columns:62px 1fr 56px;align-items:center;gap:6px}
+      .compare-feedback,.compare-measurements{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+      .compare-feedback article,.compare-measurement-row,.compare-meta{border:1px solid #d7d4cc;border-radius:12px;padding:12px}
+      .compare-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+      .compare-measurement-row{display:grid;grid-template-columns:1fr auto auto;gap:8px}
+      .missing-data{color:#65625d;font-style:italic}
+      @media(max-width:640px){.compare-selectors,.compare-images,.compare-feedback,.compare-measurements,.compare-meta,.compare-adjustments{grid-template-columns:1fr}.compare-frame{height:220px}}
+    `;
+    document.head.append(style);
+
+    const panel = createElement('section', undefined, '');
+    panel.id = 'analysisCompare';
+    panel.append(createElement('h3', 'Sammenlign gemte analyser'));
+
+    const selectors = createElement('div', undefined, 'compare-selectors');
+    const beforeLabel = createElement('label', 'FØR');
+    const beforeSelect = document.createElement('select');
+    beforeSelect.id = 'compareBefore';
+    beforeLabel.append(beforeSelect);
+    const afterLabel = createElement('label', 'EFTER');
+    const afterSelect = document.createElement('select');
+    afterSelect.id = 'compareAfter';
+    afterLabel.append(afterSelect);
+    selectors.append(beforeLabel, afterLabel);
+    panel.append(selectors);
+
+    const mode = createElement('div', undefined, 'compare-mode');
+    const sideButton = createElement('button', 'Side om side');
+    sideButton.id = 'compareSide';
+    sideButton.className = 'active';
+    const overlayButton = createElement('button', 'Før/efter-skyder');
+    overlayButton.id = 'compareOverlay';
+    mode.append(sideButton, overlayButton);
+    panel.append(mode);
+
+    const result = createElement('div');
+    result.id = 'compareResult';
+    panel.append(result);
+    $('savedAnalyses').after(panel);
+
+    const state = {
+      mode: 'side',
+      before: {zoom: 100, x: 0, y: 0},
+      after: {zoom: 100, x: 0, y: 0},
+      split: 50,
+      data: null
+    };
+    panel._compareState = state;
+
+    function rowsForSelected() {
+      const selected = $('person').value;
+      return savedAnalyses
+        .filter(a => a.swimmerRef === selected)
+        .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    }
+
+    function refreshOptions() {
+      const rows = rowsForSelected();
+      beforeSelect.replaceChildren(new Option('Vælg tidligere analyse', ''));
+      afterSelect.replaceChildren(new Option('Vælg nyere analyse', ''));
+      for (const analysis of rows) {
+        const label = `${formatDate(analysis.createdAt)} · ${analysis.videoTitle || 'Video uden titel'}`;
+        beforeSelect.add(new Option(label, analysis.ref));
+        afterSelect.add(new Option(label, analysis.ref));
+      }
+      if (rows.length >= 2) {
+        beforeSelect.value = rows[0].ref;
+        afterSelect.value = rows[rows.length - 1].ref;
+      }
+      if (beforeSelect.value && afterSelect.value) {
+        renderComparison();
+      }
+    }
+
+    function applyTransforms() {
+      const resultHost = $('compareResult');
+      for (const side of ['before', 'after']) {
+        const s = state[side];
+        resultHost.querySelectorAll(`[data-compare-side="${side}"], [data-compare-side="${side}"] img`).forEach(img => {
+          img.style.transform = `translate(${s.x}px, ${s.y}px) scale(${s.zoom / 100})`;
+        });
+      }
+      const overlayAfter = resultHost.querySelector('.compare-overlay .after-layer');
+      if (overlayAfter) {
+        overlayAfter.style.clipPath = `inset(0 ${100 - state.split}% 0 0)`;
+      }
+    }
+
+    function resetAdjustments() {
+      state.before = {zoom: 100, x: 0, y: 0};
+      state.after = {zoom: 100, x: 0, y: 0};
+      state.split = 50;
+      panel.querySelectorAll('[data-adjust-side]').forEach(slider => {
+        slider.value = slider.dataset.kind === 'zoom' ? '100' : '0';
+        const output = slider.parentElement.querySelector('output');
+        if (output) output.textContent = slider.dataset.kind === 'zoom' ? '100%' : '0 px';
+      });
+      const split = panel.querySelector('#compareSplit');
+      if (split) split.value = '50';
+      applyTransforms();
+    }
+
+    function createAdjustment(sideName, sideKey) {
+      const box = createElement('section', undefined, 'compare-adjustment');
+      box.append(createElement('h4', sideName));
+      for (const [kind, label, min, max, step] of [
+        ['zoom', 'Zoom', 50, 400, 5],
+        ['x', 'Vandret', -240, 240, 1],
+        ['y', 'Lodret', -240, 240, 1]
+      ]) {
+        const labelEl = createElement('label', label);
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.min = String(min);
+        slider.max = String(max);
+        slider.step = String(step);
+        slider.value = kind === 'zoom' ? '100' : '0';
+        slider.dataset.adjustSide = sideKey;
+        slider.dataset.kind = kind;
+        const output = document.createElement('output');
+        output.textContent = kind === 'zoom' ? '100%' : '0 px';
+        slider.addEventListener('input', () => {
+          state[sideKey][kind] = Number(slider.value);
+          output.textContent = kind === 'zoom' ? `${slider.value}%` : `${slider.value} px`;
+          applyTransforms();
+        });
+        labelEl.append(slider, output);
+        box.append(labelEl);
+      }
+      return box;
+    }
+
+    function metricRow(label, beforeValue, afterValue, unit, formatter) {
+      const beforeText = beforeValue === null || beforeValue === undefined || Number.isNaN(beforeValue)
+        ? 'Mangler' : `${formatter(beforeValue)} ${unit}`;
+      const afterText = afterValue === null || afterValue === undefined || Number.isNaN(afterValue)
+        ? 'Mangler' : `${formatter(afterValue)} ${unit}`;
+      let diff = 'Ikke sammenlignelig';
+      if (beforeValue !== null && afterValue !== null
+        && Number.isFinite(beforeValue) && Number.isFinite(afterValue)) {
+        const delta = afterValue - beforeValue;
+        diff = `${delta > 0 ? '+' : ''}${formatter(delta)} ${unit}`;
+      }
+      const row = createElement('div', undefined, 'compare-measurement-row');
+      row.append(
+        createElement('strong', label),
+        createElement('span', `Før: ${beforeText}`),
+        createElement('span', `Efter: ${afterText} · Forskel: ${diff}`)
+      );
+      if (beforeText === 'Mangler' || afterText === 'Mangler') row.classList.add('missing-data');
+      return row;
+    }
+
+    async function renderComparison() {
+      const beforeRef = beforeSelect.value;
+      const afterRef = afterSelect.value;
+      const host = $('compareResult');
+      host.replaceChildren();
+      if (!beforeRef || !afterRef) {
+        host.append(createElement('p', 'Vælg to gemte analyser for at sammenligne.', 'missing-data'));
+        return;
+      }
+      try {
+        const data = await api('/api/analyses/compare', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({beforeRef, afterRef})
+        });
+        state.data = data;
+        const meta = createElement('div', undefined, 'compare-meta');
+        for (const [title, analysis] of [['FØR', data.before], ['EFTER', data.after]]) {
+          const card = createElement('article');
+          card.append(
+            createElement('strong', title),
+            createElement('p', `Dato: ${formatDate(analysis.createdAt)}`),
+            createElement('p', `Video: ${analysis.videoTitle || 'Video uden titel'}`),
+            createElement('p', `Svømmer: ${analysis.swimmerName || 'Ikke angivet'}`)
+          );
+          meta.append(card);
+        }
+        host.append(meta);
+
+        const adjustments = createElement('div', undefined, 'compare-adjustments');
+        adjustments.append(createAdjustment('FØR', 'before'), createAdjustment('EFTER', 'after'));
+        host.append(adjustments);
+
+        const resetButton = createElement('button', 'Nulstil zoom og position');
+        resetButton.type = 'button';
+        resetButton.addEventListener('click', resetAdjustments);
+        host.append(resetButton);
+
+        if (state.mode === 'side') {
+          const images = createElement('div', undefined, 'compare-images');
+          for (const [title, side, analysis] of [['FØR', 'before', data.before], ['EFTER', 'after', data.after]]) {
+            const frame = createElement('div', undefined, 'compare-frame');
+            frame.append(createElement('h3', title));
+            const img = document.createElement('img');
+            img.dataset.compareSide = side;
+            img.src = `/api/analyses/${encodeURIComponent(analysis.ref)}/image`;
+            img.alt = `${title} – ${analysis.videoTitle || 'gemt stilbillede'}`;
+            frame.append(img);
+            images.append(frame);
+          }
+          host.append(images);
+        } else {
+          const overlay = createElement('div', undefined, 'compare-overlay');
+          overlay.append(createElement('h3', 'FØR'));
+          const beforeImg = document.createElement('img');
+          beforeImg.src = `/api/analyses/${encodeURIComponent(data.before.ref)}/image`;
+          beforeImg.alt = 'FØR stilbillede';
+          beforeImg.setAttribute('data-compare-side', 'before');
+          overlay.append(beforeImg);
+          const afterLayer = createElement('div', undefined, 'after-layer');
+          const afterImg = document.createElement('img');
+          afterImg.src = `/api/analyses/${encodeURIComponent(data.after.ref)}/image`;
+          afterImg.alt = 'EFTER stilbillede';
+          afterImg.setAttribute('data-compare-side', 'after');
+          afterLayer.append(afterImg);
+          overlay.append(afterLayer);
+          host.append(overlay);
+
+          const sliderLabel = createElement('label', 'Efter-billede synligt');
+          const split = document.createElement('input');
+          split.type = 'range';
+          split.id = 'compareSplit';
+          split.min = '0';
+          split.max = '100';
+          split.value = String(state.split);
+          split.addEventListener('input', () => {
+            state.split = Number(split.value);
+            applyTransforms();
+          });
+          sliderLabel.append(split);
+          host.append(sliderLabel);
+        }
+
+        const feedback = createElement('div', undefined, 'compare-feedback');
+        for (const [title, analysis] of [['FØR', data.before], ['EFTER', data.after]]) {
+          const card = createElement('article');
+          card.append(createElement('h3', title));
+          const fields = [
+            ['Teknisk kommentar', analysis.comment],
+            ['Det fungerer godt', analysis.worksWell],
+            ['Det kan forbedres', analysis.improve],
+            ['Fokus til næste træning', analysis.nextFocus]
+          ];
+          for (const [label, value] of fields) {
+            card.append(createElement('p', `${label}: ${value && value.trim() ? value : 'Ingen oplysning'}`));
+          }
+          feedback.append(card);
+        }
+        host.append(feedback);
+
+        const measurements = createElement('div', undefined, 'compare-measurements');
+        const before = data.before.measurements;
+        const after = data.after.measurements;
+        measurements.append(
+          metricRow('Tagfrekvens', before?.rate, after?.rate, 'cyklusser/min', n => Number(n).toFixed(2)),
+          metricRow('Taglængde', before?.length, after?.length, 'm/cyklus', n => Number(n).toFixed(2)),
+          metricRow('Hastighed', before?.speed, after?.speed, 'm/s', n => Number(n).toFixed(2)),
+          metricRow('Antal registrerede tag', data.before.strokeCount, data.after.strokeCount, 'tag', n => String(n)),
+          metricRow('Breakout-tid', data.before.breakoutTime, data.after.breakoutTime, 's', n => Number(n).toFixed(2)),
+          metricRow('Relevante løbstider', data.before.raceTime, data.after.raceTime, 's', n => Number(n).toFixed(2))
+        );
+        if (!before && !after) {
+          measurements.append(createElement('p', 'Målinger mangler for begge analyser.', 'missing-data'));
+        }
+        host.append(measurements);
+        applyTransforms();
+      } catch (error) {
+        host.append(createElement('p', error.message, 'missing-data'));
+      }
+    }
+
+    sideButton.addEventListener('click', () => {
+      state.mode = 'side';
+      sideButton.classList.add('active');
+      overlayButton.classList.remove('active');
+      renderComparison();
+    });
+    overlayButton.addEventListener('click', () => {
+      state.mode = 'overlay';
+      overlayButton.classList.add('active');
+      sideButton.classList.remove('active');
+      renderComparison();
+    });
+    beforeSelect.addEventListener('change', renderComparison);
+    afterSelect.addEventListener('change', renderComparison);
+
+    panel.refreshComparisonOptions = refreshOptions;
+    panel.renderComparison = renderComparison;
+    refreshOptions();
+    return panel;
   }
 
   async function loadSaved() {
@@ -656,7 +973,13 @@ if (location.pathname === '/app') {
       const payload = {
         videoRef: videoId,
         comment: analysis.comment || '',
+        worksWell: analysis.worksWell || '',
+        improve: analysis.improve || '',
+        nextFocus: analysis.nextFocus || '',
         rotationRules: analysis.rotationRules || [],
+        measurements: analysis.metrics || null,
+        strokes: analysis.strokes || [],
+        events: analysis.events || [],
         image: analysis.image
       };
 
