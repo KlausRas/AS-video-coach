@@ -302,11 +302,37 @@ function publicAnalysis(a) {
     swimmerName: swimmer?.name || null,
     trainerName: trainer?.name || null,
     comment: a.comment,
+    overallComment: typeof a.overallComment === 'string' ? a.overallComment : '',
     worksWell: a.worksWell || '',
     improve: a.improve || '',
     nextFocus: a.nextFocus || '',
     rotationRules: a.rotationRules,
     manualRotation: [0, 90, 180, 270].includes(a.manualRotation) ? a.manualRotation : 0,
+    frames: Array.isArray(a.frames) ? a.frames.map(frame => ({
+      ref: frame.ref,
+      time: frame.time,
+      comment: frame.comment,
+      marks: frame.marks,
+      measurements: frame.measurements,
+      hasImage: Boolean(frame.imageFilename)
+    })) : (a.imageFilename ? [{
+      ref: a.ref + '-legacy-frame',
+      time: null,
+      comment: a.comment || '',
+      marks: [],
+      measurements: metrics,
+      hasImage: true
+    }] : []),
+    comparisons: Array.isArray(a.comparisons) ? a.comparisons.map(comparison => ({
+      ref: comparison.ref,
+      previousAnalysisRef: comparison.previousAnalysisRef,
+      afterAnalysisRef: comparison.afterAnalysisRef,
+      comment: comparison.comment,
+      beforeFrameRef: comparison.beforeFrameRef,
+      afterFrameRef: comparison.afterFrameRef,
+      hasBeforeImage: Boolean(comparison.beforeImageFilename),
+      hasAfterImage: Boolean(comparison.afterImageFilename)
+    })) : [],
     status: ['Ny', 'Set', 'Arkiveret'].includes(a.status) ? a.status : 'Ny',
     createdAt: a.createdAt,
     hasImage: Boolean(a.imageFilename),
@@ -817,8 +843,17 @@ export function createServer() {
             return fail(res, 400, 'Invalid structured feedback');
           }
         }
-        if (x.measurements !== undefined && (!x.measurements || typeof x.measurements !== 'object')) {
+        if (x.measurements !== undefined && x.measurements !== null && typeof x.measurements !== 'object') {
           return fail(res, 400, 'Invalid measurements');
+        }
+        if (x.overallComment !== undefined && (typeof x.overallComment !== 'string' || x.overallComment.length > 4000)) {
+          return fail(res, 400, 'Invalid overall trainer comment');
+        }
+        if (x.frames !== undefined && (!Array.isArray(x.frames) || x.frames.length > 100)) {
+          return fail(res, 400, 'Invalid frames');
+        }
+        if (x.comparisons !== undefined && (!Array.isArray(x.comparisons) || x.comparisons.length > 100)) {
+          return fail(res, 400, 'Invalid comparisons');
         }
         if (x.strokes !== undefined && (!Array.isArray(x.strokes) || x.strokes.length > 10000)) {
           return fail(res, 400, 'Invalid stroke data');
@@ -839,13 +874,35 @@ export function createServer() {
         if (!canViewVideo(u, video) || !video.swimmerId) return fail(res, 403, 'Approved trainers may only analyze swimmer videos');
         const swimmer = db.users.find(s => s.id === video.swimmerId);
         if (!swimmer) return fail(res, 400, 'Invalid swimmer');
+        const idempotencyKey = req.headers['idempotency-key'];
+        if (typeof idempotencyKey === 'string' && idempotencyKey.length <= 128) {
+          const existing = db.analyses.find(a => a.idempotencyKey === idempotencyKey && a.swimmerId === swimmer.id);
+          if (existing) return json(res, 201, {analysis: publicAnalysis(existing)});
+        }
+        if (Array.isArray(x.comparisons)) {
+          for (const comparison of x.comparisons) {
+            if (!comparison || typeof comparison.comment !== 'string' || comparison.comment.length > 2000 ||
+              typeof comparison.previousAnalysisRef !== 'string' ||
+              typeof comparison.afterAnalysisRef !== 'string') {
+              return fail(res, 400, 'Invalid comparisons');
+            }
+            const previous = db.analyses.find(a => a.ref === comparison.previousAnalysisRef);
+            const after = db.analyses.find(a => a.ref === comparison.afterAnalysisRef);
+            if (!previous || !after || previous.swimmerId !== swimmer.id || after.swimmerId !== swimmer.id ||
+              previous.ref === after.ref) {
+              return fail(res, 400, 'Comparisons must use another analysis for the same swimmer');
+            }
+          }
+        }
         const a = {
           id: randomUUID(),
           ref: uniqueRef(),
           videoId: video.id,
           swimmerId: swimmer.id,
           trainerId: u.id,
+          idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey.slice(0, 128) : null,
           comment: x.comment,
+          overallComment: typeof x.overallComment === 'string' ? x.overallComment.trim() : '',
           worksWell: typeof x.worksWell === 'string' ? x.worksWell.trim() : '',
           improve: typeof x.improve === 'string' ? x.improve.trim() : '',
           nextFocus: typeof x.nextFocus === 'string' ? x.nextFocus.trim() : '',
@@ -866,6 +923,58 @@ export function createServer() {
           a.imageFilename = a.id + '.png';
           fs.writeFileSync(path.join(images, a.imageFilename), bytes, {flag: 'wx', mode: 0o600});
         }
+        if (Array.isArray(x.frames)) {
+          a.frames = [];
+          for (let index = 0; index < x.frames.length; index++) {
+            const frame = x.frames[index];
+            if (!frame || typeof frame.image !== 'string' ||
+              !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(frame.image) ||
+              typeof frame.comment !== 'string' || frame.comment.length > 2000) {
+              return fail(res, 400, 'Invalid image');
+            }
+            const bytes = Buffer.from(frame.image.split(',')[1], 'base64');
+            if (bytes.length > 5 * 1024 * 1024 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+              return fail(res, 400, 'Invalid PNG');
+            }
+            const filename = `${a.id}-frame-${index + 1}.png`;
+            fs.writeFileSync(path.join(images, filename), bytes, {flag: 'wx', mode: 0o600});
+            a.frames.push({
+              ref: `${a.ref}-frame-${index + 1}`,
+              time: Number.isFinite(frame.time) ? frame.time : null,
+              comment: frame.comment,
+              marks: Array.isArray(frame.marks) ? frame.marks.slice(0, 1000) : [],
+              measurements: frame.measurements && typeof frame.measurements === 'object' ? frame.measurements : null,
+              imageFilename: filename
+            });
+          }
+        }
+        if (Array.isArray(x.comparisons)) {
+          a.comparisons = [];
+          for (let index = 0; index < x.comparisons.length; index++) {
+            const comparison = x.comparisons[index];
+            const saved = {
+              ref: `${a.ref}-comparison-${index + 1}`,
+              previousAnalysisRef: comparison.previousAnalysisRef,
+              afterAnalysisRef: comparison.afterAnalysisRef,
+              comment: comparison.comment,
+              beforeFrameRef: typeof comparison.beforeFrameRef === 'string' ? comparison.beforeFrameRef : null,
+              afterFrameRef: typeof comparison.afterFrameRef === 'string' ? comparison.afterFrameRef : null
+            };
+            for (const side of ['before', 'after']) {
+              const image = comparison[`${side}Image`];
+              if (typeof image === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image)) {
+                const bytes = Buffer.from(image.split(',')[1], 'base64');
+                if (bytes.length > 5 * 1024 * 1024 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+                  return fail(res, 400, 'Invalid PNG');
+                }
+                const filename = `${a.id}-comparison-${index + 1}-${side}.png`;
+                fs.writeFileSync(path.join(images, filename), bytes, {flag: 'wx', mode: 0o600});
+                saved[`${side}ImageFilename`] = filename;
+              }
+            }
+            a.comparisons.push(saved);
+          }
+        }
         db.analyses.push(a);
         persist();
         return json(res, 201, {analysis: publicAnalysis(a)});
@@ -878,6 +987,18 @@ export function createServer() {
         if (!a || !a.imageFilename || !canViewAnalysis(u, a)) return fail(res, 403, 'Access denied');
         res.writeHead(200, {'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
         return fs.createReadStream(path.join(images, a.imageFilename)).pipe(res);
+      }
+
+      if (req.method === 'GET' && /^\/api\/analyses\/[^/]+\/frames\/\d+$/.test(route)) {
+        const u = auth(req, res);
+        if (!u) return;
+        const parts = route.split('/');
+        const a = db.analyses.find(x => x.ref === parts[3]);
+        const index = Number(parts[5]) - 1;
+        const frame = a?.frames?.[index];
+        if (!a || !frame?.imageFilename || !canViewAnalysis(u, a)) return fail(res, 403, 'Access denied');
+        res.writeHead(200, {'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
+        return fs.createReadStream(path.join(images, frame.imageFilename)).pipe(res);
       }
 
       if (req.method === 'GET' && route === '/api/analyses') {

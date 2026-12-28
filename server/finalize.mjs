@@ -26,14 +26,22 @@ window.addEventListener('swim:save-final',async event=>{
    worksWell:analysis.worksWell||'',
    improve:analysis.improve||'',
    nextFocus:analysis.nextFocus||'',
+   overallComment:analysis.overallComment||'',
    image:analysis.image,
    rotationRules:analysis.rotationRules||[],
    manualRotation:typeof analysis.manualRotation==='number'?analysis.manualRotation:0,
    measurements:analysis.metrics||null,
    strokes:Array.isArray(analysis.strokes)?analysis.strokes:[],
-   events:Array.isArray(analysis.events)?analysis.events:[]
+   events:Array.isArray(analysis.events)?analysis.events:[],
+   frames:Array.isArray(analysis.frames)?analysis.frames:[],
+   comparisons:Array.isArray(analysis.comparisons)?analysis.comparisons:[]
   };
-  const saved=await api('/api/analyses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const idempotencyKey=window.asSaveIdempotencyKey||(
+    globalThis.crypto?.randomUUID?.() ||
+    `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+  window.asSaveIdempotencyKey=idempotencyKey;
+  const saved=await api('/api/analyses',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify(payload)});
   if(!saved.analysis?.ref)throw Error('Serveren bekræftede ikke analysen');
   document.getElementById('refreshSaved')?.click();
   resolve({saved:true,id:saved.analysis.ref});
