@@ -1,9 +1,9 @@
 # SWIM ANALYTICS v1.0.0-beta.1 – isoleret QA
 
-**Testgren:** `develop-v0.9.13`  
-**Commit:** `31d5152`  
-**Testdato:** 2026-12-28  
-**Testmiljø:** Node.js 26.13.1, Chromium og WebKit via Playwright  
+**Testgren:** `develop-v0.9.13`
+**Commit:** `31d5152`
+**Testdato:** 2026-12-28
+**Testmiljø:** Node.js 26.13.1, Chromium og WebKit via Playwright
 
 ## Resultat
 
