@@ -190,7 +190,8 @@ function fail(res, status, message) {
     'Invalid stroke data': 'Tagregistreringerne er ugyldige.',
     'Invalid race events': 'Løbsmarkeringerne er ugyldige.',
     'Analyses must belong to the same swimmer': 'Analyserne skal tilhøre samme svømmer.',
-    'Deletion not permitted': 'Profilen kan ikke slettes.'
+    'Deletion not permitted': 'Profilen kan ikke slettes.',
+    'The same analysis cannot be compared with itself': 'Den samme analyse kan ikke vælges som både FØR og EFTER.'
   };
   json(res, status, {error: translations[message] || message});
 }
@@ -877,6 +878,8 @@ export function createServer() {
         const before = db.analyses.find(a => a.ref === x.beforeRef);
         const after = db.analyses.find(a => a.ref === x.afterRef);
         if (!before || !after) return fail(res, 404, 'Analysis not found');
+        if (before.ref === after.ref) return fail(res, 400, 'The same analysis cannot be compared with itself');
+        if (u.role === 'trainer' && !u.approved) return fail(res, 403, 'Trainer approval pending');
         if (!canViewAnalysis(u, before) || !canViewAnalysis(u, after)) {
           return fail(res, 403, 'Access denied');
         }

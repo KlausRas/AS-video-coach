@@ -46,8 +46,23 @@ Ved serverfejl må data ikke nulstilles. Kopiér eller gem arbejdsindholdet, og 
 - Søgning og sortering i videoarkiv.
 - Rotation og navigation i videoer i forskellige orienteringer.
 - Gemning, dobbeltklik/dobbeltlagring og adfærd ved en afbrudt forbindelse.
-- Læsestatus **Ny**, **Set** og **Arkiveret** på svømmerprofilen.
+- Status **Ny**, **Set** og **Arkiveret** på svømmerprofilen.
 - Dansk tekst, tydelige fejlmeddelelser, kontrast og tastaturfokus.
+
+## Rolle- og betafunktioner i 1.0
+
+- Svømmere har kun upload, afspilning, videoarkiv og egne modtagne analyser.
+- Afventende trænere har kun private upload- og visningsfunktioner, indtil godkendelsen er gennemført.
+- Godkendte trænere vælger først hold og derefter svømmer. Profilskift beskytter uafsluttet analysearbejde.
+- Upload er en selvstændig proces: vælg fil og titel, og tryk derefter **Upload video**.
+- Hurtig analyse er beregnet til brug ved bassinkanten; Avanceret analyse bruges til permanent efteranalyse og målinger.
+- Login og logout bruger serverens sessioner. Brug kun fiktive profiler og testvideoer.
+
+## Kendte begrænsninger
+
+- Video- og miniaturehåndtering afhænger af browserens understøttelse af videokodek.
+- 2D-målinger og vinkelmål afhænger af kameravinkel og er ikke kalibreret laboratoriemåling.
+- Denne version er en lokal prototype og må ikke bruges til personhenførbare produktionsdata.
 
 ## Feedback
 
