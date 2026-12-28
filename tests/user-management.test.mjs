@@ -605,6 +605,66 @@ test('comparison UI preserves independent image adjustments and displays feedbac
   assert.match(finalize, /strokes:Array\.isArray/);
 });
 
+test('mobile and touch requirements are represented in the frontend', () => {
+  const index = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+  const portal = fs.readFileSync(path.join(process.cwd(), 'server/portal.html'), 'utf8');
+  assert.match(index, /viewport-fit=cover/);
+  assert.match(index, /overflow-x:hidden/);
+  assert.match(index, /min-height:44px/);
+  assert.match(index, /font-size:16px/);
+  assert.match(index, /capture="environment"/);
+  assert.match(index, /e\.preventDefault\(\)/);
+  assert.match(index, /touch-action:none/);
+  assert.match(index, /aria-live="polite"/);
+  assert.match(portal, /min-height:44px/);
+  assert.match(portal, /font-size:16px/);
+});
+
+test('video range requests support mobile Safari seeking and protected CSRF writes', async () => {
+  const videoRef = globalThis.ownVideoRef;
+  const cookie = globalThis.swimmerCookie;
+  assert.ok(videoRef);
+
+  const full = await request('/api/videos/' + encodeURIComponent(videoRef) + '/file', {
+    headers: {Cookie: cookie}
+  });
+  assert.equal(full.response.status, 200);
+
+  const range = await request('/api/videos/' + encodeURIComponent(videoRef) + '/file', {
+    headers: {Cookie: cookie, Range: 'bytes=0-3'}
+  });
+  assert.equal(range.response.status, 206);
+  assert.match(range.response.headers.get('content-range'), /^bytes 0-3\/8$/);
+  assert.equal(range.response.headers.get('accept-ranges'), 'bytes');
+
+  const missingCsrf = await request('/api/analyses', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie
+    },
+    body: JSON.stringify({videoRef, comment: 'Må ikke gemmes'})
+  });
+  assert.equal(missingCsrf.response.status, 403);
+});
+
+test('API errors intended for users are translated or never expose technical internals', async () => {
+  const invalid = await request('/api/login', jsonOptions('POST', {
+    username: 'missing-user',
+    password: 'forkert'
+  }));
+  assert.equal(invalid.response.status, 401);
+  assert.match(invalid.data.error, /brugernavn|adgangskode/);
+
+  const malformed = await request('/api/register', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: '{'
+  });
+  assert.equal(malformed.response.status, 400);
+  assert.doesNotMatch(malformed.data.error, /\bSyntaxError\b|Unexpected|token\b/i);
+});
+
 test.after(async () => {
   await new Promise(resolve => server.close(resolve));
   fs.rmSync(dir, {recursive: true, force: true});

@@ -2,48 +2,53 @@
 <html lang="da">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>AS SWIM ANALYTICS v0.9.12 - Adgang</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>AS SWIM ANALYTICS v0.9.13 - Adgang</title>
   <style>
-    body{font:16px system-ui;background:#092338;color:#fff;margin:0;padding:18px}
-    main{max-width:760px;margin:auto}
+    *{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{font:16px system-ui;background:#092338;color:#fff;margin:0;padding:18px}
+    main{width:min(760px,100%);margin:auto}
     section{background:#194057;padding:16px;margin:14px 0;border-radius:12px}
-    input,select,button{box-sizing:border-box;padding:10px;margin:5px 0;border-radius:7px}
-    input,select{width:100%}
-    button{background:#0b8ca8;color:white;border:0;font-weight:700;cursor:pointer}
+    label{display:block;font-weight:700;margin-top:8px}
+    input,select,button{box-sizing:border-box;padding:10px;margin:5px 0;border-radius:7px;font-size:16px}
+    input,select{width:100%;min-height:44px}
+    button{min-width:44px;min-height:44px;background:#0b8ca8;color:white;border:0;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.65;cursor:not-allowed}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
+    a{display:inline-flex;align-items:center;min-height:44px}
     pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a2638;padding:12px;border-radius:9px}
     small{color:#d2e2eb}
+    @media(max-width:480px){body{padding:8px}main{padding:0}section{padding:12px;margin:9px 0;border-radius:10px}button{width:100%}}
   </style>
 </head>
 <body>
 <main>
-  <h1>AS SWIM ANALYTICS v0.9.12</h1>
+  <h1>AS SWIM ANALYTICS v0.9.13</h1>
   <p>Brug kun fiktive testpersoner og testdata.</p>
 
   <section>
     <h2>Opret profil</h2>
     <form id="register">
-      <input name="first" placeholder="Fornavn" maxlength="40" autocomplete="given-name" required>
-      <input name="initial" placeholder="Første bogstav i efternavnet" maxlength="1" autocomplete="family-name" required>
-      <input name="username" placeholder="Brugernavn (4-20 tegn)" minlength="4" maxlength="20" pattern="[A-Za-z0-9_.-]{4,20}" autocomplete="username" required>
-      <input name="password" type="password" placeholder="Adgangskode (mindst 12 tegn)" minlength="12" autocomplete="new-password" required>
-      <select name="role" required>
+      <label>Fornavn<input name="first" maxlength="40" autocomplete="given-name" required></label>
+      <label>Første bogstav i efternavnet<input name="initial" maxlength="1" autocomplete="family-name" required></label>
+      <label>Brugernavn (4-20 tegn)<input name="username" minlength="4" maxlength="20" pattern="[A-Za-z0-9_.-]{4,20}" autocomplete="username" required></label>
+      <label>Adgangskode (mindst 12 tegn)<input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
+      <label>Rolle<select name="role" required>
         <option value="swimmer">Svømmer</option>
         <option value="trainer">Træner</option>
-      </select>
-      <select name="team" required>
+      </select></label>
+      <label>Hold<select name="team" required>
         <option>AS1</option><option>AS2</option><option>AS3</option><option>AS4</option>
-      </select>
-      <button type="submit">Opret profil</button>
+      </select></label>
+      <button id="registerSubmit" type="submit">Opret profil</button>
     </form>
   </section>
 
   <section>
     <h2>Log ind</h2>
     <form id="login">
-      <input name="username" placeholder="Brugernavn" minlength="4" maxlength="20" autocomplete="username" required>
-      <input name="password" type="password" placeholder="Adgangskode" autocomplete="current-password" required>
-      <button type="submit">Log ind</button>
+      <label>Brugernavn<input name="username" minlength="4" maxlength="20" autocomplete="username" required></label>
+      <label>Adgangskode<input name="password" type="password" autocomplete="current-password" required></label>
+      <button id="loginSubmit" type="submit">Log ind</button>
     </form>
     <button id="logout" type="button">Log ud</button>
   </section>
@@ -85,19 +90,27 @@
   $('register').addEventListener('submit',async event=>{
     event.preventDefault();
     const data=Object.fromEntries(new FormData(event.target));
+    const button=$('registerSubmit');
+    button.disabled=true;
+    out('Opretter profil…');
     try{
       await call('/api/register','POST',data);
       event.target.reset();
     }catch(error){out({error:error.message});}
+    finally{button.disabled=false;}
   });
   $('login').addEventListener('submit',async event=>{
     event.preventDefault();
     const data=Object.fromEntries(new FormData(event.target));
+    const button=$('loginSubmit');
+    button.disabled=true;
+    out('Logger ind…');
     try{
       const result=await call('/api/login','POST',data);
       $('appLink').hidden=false;
       if(result.user.role==='trainer'&&result.user.approved)$('trainerTools').hidden=false;
     }catch(error){out({error:error.message});}
+    finally{button.disabled=false;}
   });
   $('logout').addEventListener('click',async()=>{await call('/api/logout','POST');$('trainerTools').hidden=true;$('appLink').hidden=true;});
   $('me').addEventListener('click',async()=>{try{await call('/api/me');}catch(error){out({error:error.message});}});
