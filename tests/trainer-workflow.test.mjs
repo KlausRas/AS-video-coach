@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+const client = fs.readFileSync(path.resolve('server/client.mjs'), 'utf8');
+const server = fs.readFileSync(path.resolve('server/server.mjs'), 'utf8');
+
+test('trainer swimmer search and swimmer count are removed', () => {
+  assert.doesNotMatch(html + client, /Søg efter svømmer|svømmer\(e\) i oversigten|Søg i videoarkiv/i);
+  assert.match(html, /accountHeading">Vælg svømmer/);
+  assert.match(client, /teamFilter/);
+  assert.match(client, /personSelect/);
+});
+
+test('active swimmer selection gates trainer material', () => {
+  assert.match(client, /let activeSwimmerRef = null/);
+  assert.match(client, /activeSwimmerRef = \$\('person'\)\.value/);
+  assert.match(client, /activeSwimmerRef = null/);
+  assert.match(client, /const selectedPerson = activeSwimmerRef/);
+  assert.match(client, /asHasUnsavedWork/);
+});
+
+test('switch swimmer clears active video and analysis areas', () => {
+  assert.match(client, /Skift svømmer/);
+  assert.ok(client.includes("$('videoChoiceSection').hidden = true"));
+  assert.match(client, /video\.removeAttribute\('src'\)/);
+  assert.match(client, /window\.asResetAfterSave/);
+});
+
+test('video choice has existing and upload options', () => {
+  assert.match(html, /Vælg eksisterende video/);
+  assert.match(html, /Åbn video til analyse/);
+  assert.match(html, /Upload ny video/);
+  assert.match(html, /id="openAnalysisVideo"/);
+  assert.match(html, /Upload video/);
+});
+
+test('existing videos show title and date and sort newest first', () => {
+  assert.match(client, /addDetail\('Upload', formatDate/);
+  assert.match(client, /addDetail\('Varighed'/);
+  assert.match(client, /\['newest', 'Nyeste videoer først'\]/);
+  assert.match(client, /videoSort\.value === 'oldest' \? 1 : -1/);
+});
+
+test('trainer workspace uses the required section order', () => {
+  const account = html.indexOf('id="accountPanel"');
+  const choice = html.indexOf('id="videoChoiceSection"');
+  const upload = html.indexOf('id="uploadSection"');
+  const video = html.indexOf('id="videoSection"');
+  const draw = html.indexOf('id="drawSection"');
+  const measure = html.indexOf('id="measureSection"');
+  assert.ok(account < choice && choice < upload && upload < video);
+  assert.ok(video < draw && draw < measure);
+  assert.ok(measure < html.indexOf('4. Analysehistorik'));
+  assert.match(client, /comparison\.after\(archive\)/);
+});
+
+test('manual rotation has left, right and reset controls', () => {
+  assert.match(html, /id="rotateLeft"/);
+  assert.match(html, /id="rotateRight"/);
+  assert.match(html, /id="rotateReset"/);
+  assert.ok(html.includes('manualRotation=reset?0:(manualRotation+delta+360)%360'));
+  assert.ok(html.includes("v.style.transform='rotate('+rotation+'deg)'"));
+});
+
+test('automatic rotation applies on timeupdate and seeked', () => {
+  assert.match(html, /function applyRotationAtTime/);
+  assert.match(html, /v\.addEventListener\('timeupdate',applyRotationAtTime\)/);
+  assert.match(html, /v\.addEventListener\('seeked',applyRotationAtTime\)/);
+  assert.match(html, /const next=r\?r\.angle:manualRotation/);
+});
+
+test('manual and interval rotations are included in saved analyses', () => {
+  assert.match(html, /manualRotation:window\.asGetManualRotation/);
+  assert.ok(client.includes('manualRotation: analysis.manualRotation'));
+  assert.match(client, /window\.asPendingManualRotation/);
+  assert.ok(server.includes('manualRotation: [0, 90, 180, 270]'));
+  assert.match(server, /Invalid manual rotation/);
+});
+
+test('swimmer viewing does not expose rotation controls', () => {
+  assert.match(html, /\.swimmer-player-only #rotateLeft/);
+  assert.match(html, /\.swimmer-player-only #rotateReset/);
+  assert.match(html, /swimmer-player-only/);
+});
+
+test('existing analysis features remain wired', () => {
+  for (const feature of [
+    'Hurtig analyse', 'Avanceret analyse', 'Tag stilbillede',
+    'Tegn', 'Svømmedata', 'Gem analyse i demo', 'Sammenlign',
+    'Permanent lagring'
+  ]) {
+    assert.ok(html.includes(feature) || client.includes(feature) || fs.readFileSync(path.resolve('server/finalize.mjs'), 'utf8').includes(feature));
+  }
+});

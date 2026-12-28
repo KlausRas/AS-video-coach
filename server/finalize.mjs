@@ -28,6 +28,7 @@ window.addEventListener('swim:save-final',async event=>{
    nextFocus:analysis.nextFocus||'',
    image:analysis.image,
    rotationRules:analysis.rotationRules||[],
+   manualRotation:typeof analysis.manualRotation==='number'?analysis.manualRotation:0,
    measurements:analysis.metrics||null,
    strokes:Array.isArray(analysis.strokes)?analysis.strokes:[],
    events:Array.isArray(analysis.events)?analysis.events:[]
