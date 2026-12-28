@@ -122,16 +122,65 @@ if (location.pathname === '/app') {
     host.replaceChildren(dl);
   }
 
+  function trainerWorkflowStorageKey() {
+    return `as-trainer-workflow:${me.ref}`;
+  }
+
+  function persistTrainerWorkflowState() {
+    if (me?.role !== 'trainer' || !me.approved) return;
+    try {
+      localStorage.setItem(trainerWorkflowStorageKey(), JSON.stringify({
+        swimmerRef: activeSwimmerRef,
+        videoRef: videoId,
+        step: trainerWorkflowStep,
+        completedSteps: [...completedTrainerSteps]
+      }));
+    } catch (error) {
+      say('Navigationsstatus kunne ikke gemmes: ' + error.message);
+    }
+  }
+
+  function readTrainerWorkflowState() {
+    const hashStep = Number(location.hash.match(/step-(\d+)/)?.[1]);
+    const fallback = {
+      swimmerRef: null,
+      videoRef: null,
+      step: Number.isInteger(hashStep) && hashStep >= 1 && hashStep <= 5 ? hashStep : 1,
+      completedSteps: []
+    };
+    try {
+      const stored = localStorage.getItem(trainerWorkflowStorageKey());
+      if (!stored) return fallback;
+      const state = JSON.parse(stored);
+      if (!state || typeof state !== 'object') throw new Error('Ugyldigt format');
+      return {
+        swimmerRef: typeof state.swimmerRef === 'string' ? state.swimmerRef : null,
+        videoRef: typeof state.videoRef === 'string' ? state.videoRef : null,
+        step: Number.isInteger(state.step) && state.step >= 1 && state.step <= 5
+          ? state.step : fallback.step,
+        completedSteps: Array.isArray(state.completedSteps)
+          ? state.completedSteps.filter(step => Number.isInteger(step) && step >= 1 && step <= 5)
+          : []
+      };
+    } catch (error) {
+      say('Gemt navigationsstatus kunne ikke læses: ' + error.message);
+      return fallback;
+    }
+  }
+
   function showTrainerStep(step, pushHistory = true) {
     if (!me || me.role !== 'trainer' || !me.approved) return;
+    if (!Number.isInteger(step) || step < 1 || step > 5) step = 1;
     if (step > 1 && !activeSwimmerRef) step = 1;
     if (step > 2 && !videoId) step = 2;
+    if (step === 5) completedTrainerSteps.add(4);
 
     trainerWorkflowStep = step;
     const ids = [
       'accountPanel', 'videoChoiceSection', 'uploadSection',
       'videoSection', 'drawSection', 'measureSection',
-      'saveStep', 'trainerArchiveSection', 'analysisCompare'
+      'saveStep', 'trainerArchiveSection', 'trainerAnalysisCompare',
+      'legacyAnalysisCompare'
     ];
     for (const id of ids) {
       const element = $(id);
@@ -151,7 +200,8 @@ if (location.pathname === '/app') {
     }
     if (step === 4) {
       $('accountPanel').hidden = false;
-      if ($('analysisCompare')) $('analysisCompare').hidden = false;
+      if ($('trainerAnalysisCompare')) $('trainerAnalysisCompare').hidden = false;
+      $('legacyAnalysisCompare').hidden = false;
       ensureComparisonUI?.();
     }
     if (step === 5) {
@@ -168,6 +218,7 @@ if (location.pathname === '/app') {
     }
 
     updateTrainerProgress();
+    persistTrainerWorkflowState();
     if (pushHistory) {
       const hash = `#step-${step}`;
       if (location.hash !== hash) history.pushState({trainerStep: step}, '', hash);
@@ -502,11 +553,11 @@ if (location.pathname === '/app') {
 
   // Server-backed analysis comparison for the selected swimmer.
   function ensureComparisonUI() {
-    if ($('analysisCompare')) return $('analysisCompare');
+    if ($('trainerAnalysisCompare')) return $('trainerAnalysisCompare');
 
     const style = document.createElement('style');
     style.textContent = `
-      #analysisCompare{margin-top:18px;border-top:1px solid #d7d4cc;padding-top:16px}
+      #trainerAnalysisCompare{margin-top:18px;border-top:1px solid #d7d4cc;padding-top:16px}
       .compare-selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
       .compare-selectors label{margin:0}
       .compare-mode{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
@@ -530,7 +581,7 @@ if (location.pathname === '/app') {
     document.head.append(style);
 
     const panel = createElement('section', undefined, '');
-    panel.id = 'analysisCompare';
+    panel.id = 'trainerAnalysisCompare';
     panel.append(createElement('h3', 'Sammenlign gemte analyser'));
 
     const selectors = createElement('div', undefined, 'compare-selectors');
@@ -598,6 +649,14 @@ if (location.pathname === '/app') {
       comparisonComment.value = '';
     });
     panel.append(addComparison);
+
+    const continueToSave = createElement('button', 'Fortsæt til gem analyse');
+    continueToSave.type = 'button';
+    continueToSave.addEventListener('click', () => {
+      completedTrainerSteps.add(4);
+      showTrainerStep(5);
+    });
+    panel.append(continueToSave);
 
     const result = createElement('div');
     result.id = 'compareResult';
@@ -868,7 +927,7 @@ if (location.pathname === '/app') {
     renderSaved();
   }
 
-  async function openArchiveVideo() {
+  async function openArchiveVideo(pushHistory = true) {
     const id = $('archive').value;
     if (!id) return;
     if (videoId && videoId !== id &&
@@ -902,6 +961,7 @@ if (location.pathname === '/app') {
       window.asPendingManualRotation = null;
 
       videoId = id;
+      persistTrainerWorkflowState();
 
       const entry = archiveVideos.find(item => item.ref === id);
 
@@ -930,7 +990,7 @@ if (location.pathname === '/app') {
         $('measureSection').hidden = false;
         completedTrainerSteps.add(1);
         completedTrainerSteps.add(2);
-        showTrainerStep(3);
+        showTrainerStep(3, pushHistory);
       }
       say(me.role === 'trainer' && me.approved
         ? 'Video klar til analyse.'
@@ -1254,6 +1314,7 @@ if (location.pathname === '/app') {
       else controls.after(cards);
     }
     if (me.role === 'trainer' && me.approved) {
+      ensureComparisonUI();
       const main = document.querySelector('main');
       const account = $('accountPanel');
       const choice = $('videoChoiceSection');
@@ -1277,7 +1338,7 @@ if (location.pathname === '/app') {
       const saved = $('savedAnalyses');
       archive.append(controls, cards);
       archive.append(createElement('h3', 'Tidligere analyser'), saved);
-      const comparison = $('analysisCompare');
+      const comparison = $('trainerAnalysisCompare');
       if (comparison) {
         comparison._serverPlacement = true;
         saveStep.after(comparison);
@@ -1288,6 +1349,7 @@ if (location.pathname === '/app') {
 
       const staticHistory = $('history')?.closest('section');
       if (staticHistory) staticHistory.hidden = true;
+      $('legacyAnalysisCompare').hidden = true;
       $('videoChoiceSection').hidden = true;
       $('uploadSection').hidden = true;
       $('videoSection').hidden = true;
@@ -1295,7 +1357,30 @@ if (location.pathname === '/app') {
       $('measureSection').hidden = true;
       $('saveStep').hidden = true;
       $('trainerProgress').hidden = false;
-      showTrainerStep(1, false);
+      const workflowState = readTrainerWorkflowState();
+      completedTrainerSteps.clear();
+      workflowState.completedSteps.forEach(step => completedTrainerSteps.add(step));
+      const swimmer = swimmers.find(item => item.ref === workflowState.swimmerRef);
+      if (swimmer) {
+        activeSwimmerRef = swimmer.ref;
+        $('person').value = swimmer.ref;
+        $('switchSwimmer').hidden = false;
+        renderArchive();
+        renderSaved();
+      }
+      const selectedVideo = archiveVideos.find(video =>
+        video.ref === workflowState.videoRef
+        && video.swimmerRef === activeSwimmerRef
+      );
+      if (selectedVideo && activeSwimmerRef) {
+        $('archive').value = selectedVideo.ref;
+        $('analysisVideo').value = selectedVideo.ref;
+        await openArchiveVideo(false);
+        showTrainerStep(workflowState.step, false);
+      } else {
+        if (activeSwimmerRef) completedTrainerSteps.add(1);
+        showTrainerStep(activeSwimmerRef ? Math.min(workflowState.step, 2) : 1, false);
+      }
     }
 
     say('Klar. Vælg en svømmer og en video.');
@@ -1335,6 +1420,7 @@ if (location.pathname === '/app') {
     $('measureSection').hidden = true;
     window.asResetAfterSave?.();
     videoId = null;
+    persistTrainerWorkflowState();
     const video = $('video');
     video.pause();
     video.removeAttribute('src');
@@ -1352,6 +1438,7 @@ if (location.pathname === '/app') {
       (window.asLatestAnalysis?.() || window.asHasUnsavedWork?.()) &&
       !confirm('Der er analysearbejde, der ikke er gemt. Skift svømmer alligevel?')) return;
     activeSwimmerRef = $('person').value;
+    persistTrainerWorkflowState();
     completedTrainerSteps.add(1);
     $('swimmerStatusLine').hidden = false;
     $('activeSwimmerStatus').textContent =
@@ -1386,6 +1473,7 @@ if (location.pathname === '/app') {
     $('measureSection').hidden = true;
     window.asResetAfterSave?.();
     videoId = null;
+    persistTrainerWorkflowState();
     const video = $('video');
     video.pause();
     video.removeAttribute('src');
@@ -1477,7 +1565,10 @@ if (location.pathname === '/app') {
     completedTrainerSteps.add(3);
     showTrainerStep(4);
   });
-  $('openComparisonStep')?.addEventListener('click', () => showTrainerStep(4));
+  $('openComparisonStep')?.addEventListener('click', () => {
+    completedTrainerSteps.add(3);
+    showTrainerStep(4);
+  });
   $('skipComparisonStep')?.addEventListener('click', () => {
     completedTrainerSteps.add(4);
     showTrainerStep(5);
