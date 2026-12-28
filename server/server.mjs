@@ -1,4 +1,4 @@
-// AS SWIM ANALYTICS v0.9.9 - local backend
+// AS SWIM ANALYTICS v0.9.10 - local backend
 import http from 'node:http';
 import {
   randomBytes,
@@ -113,6 +113,13 @@ for (const u of db.users) {
 for (const v of db.videos) {
   v.ref = typeof v.ref === 'string' ? v.ref : uniqueRef();
   if (!v.ownerId && v.swimmerId) v.ownerId = v.swimmerId;
+  if (typeof v.title !== 'string') v.title = null;
+  if (v.title !== null) {
+    const title = v.title.trim();
+    v.title = title.length >= 3 && title.length <= 100 ? title : null;
+  }
+  if (typeof v.duration !== 'number' || !Number.isFinite(v.duration) || v.duration < 0) v.duration = null;
+  if (typeof v.thumbnailFilename !== 'string') v.thumbnailFilename = null;
 }
 for (const a of db.analyses) a.ref = typeof a.ref === 'string' ? a.ref : uniqueRef();
 persist();
@@ -163,10 +170,16 @@ function publicUser(u) {
 
 function publicVideo(v) {
   const owner = db.users.find(u => u.id === (v.ownerId || v.swimmerId));
+  const swimmer = db.users.find(u => u.id === v.swimmerId);
   return {
     ref: v.ref,
-    swimmerRef: db.users.find(u => u.id === v.swimmerId)?.ref || null,
+    swimmerRef: swimmer?.ref || null,
+    swimmerName: swimmer?.name || null,
+    team: swimmer?.team || owner?.team || null,
     ownerRef: owner?.ref || null,
+    title: v.title,
+    duration: v.duration,
+    hasThumbnail: Boolean(v.thumbnailFilename),
     bytes: v.bytes,
     createdAt: v.createdAt
   };
@@ -182,6 +195,17 @@ function publicAnalysis(a) {
     createdAt: a.createdAt,
     hasImage: Boolean(a.imageFilename)
   };
+}
+
+function suggestedVideoTitle(date = new Date()) {
+  const formatted = date.toLocaleString('da-DK', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).replace(',', ' kl.');
+  return `Video – ${formatted}`;
 }
 
 const sessions = new Map();
@@ -502,6 +526,16 @@ export function createServer() {
         const u = auth(req, res);
         if (!u) return;
         const swimmerRef = url.searchParams.get('swimmerRef');
+        const rawTitle = url.searchParams.get('title');
+        let title = rawTitle === null ? null : String(rawTitle).trim();
+        if (title !== null && (title.length < 3 || title.length > 100)) {
+          return fail(res, 400, 'Title must be 3 to 100 characters');
+        }
+        if (!title) title = suggestedVideoTitle();
+        const durationHeader = Number(url.searchParams.get('duration'));
+        const duration = Number.isFinite(durationHeader) && durationHeader >= 0
+          ? Math.round(durationHeader * 10) / 10
+          : null;
         let target = null;
         if (u.role === 'swimmer') {
           target = db.users.find(x => x.ref === swimmerRef && x.id === u.id);
@@ -538,11 +572,52 @@ export function createServer() {
           filename,
           mime,
           bytes: buffer.length,
+          title,
+          duration,
+          thumbnailFilename: null,
           createdAt: new Date().toISOString()
         };
         db.videos.push(entry);
         persist();
         return json(res, 201, {video: publicVideo(entry)});
+      }
+
+      if (req.method === 'POST' && route.startsWith('/api/videos/') && route.endsWith('/thumbnail')) {
+        if (!requireSessionCsrf(req, res)) return;
+        const u = auth(req, res);
+        if (!u) return;
+        const entry = db.videos.find(v => v.ref === route.split('/')[3]);
+        if (!entry || !canViewVideo(u, entry)) return fail(res, 403, 'Access denied');
+        const x = JSON.parse((await body(req, 2 * 1024 * 1024)).toString());
+        if (typeof x.image !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(x.image)) {
+          return fail(res, 400, 'Invalid thumbnail');
+        }
+        const bytes = Buffer.from(x.image.split(',')[1], 'base64');
+        if (bytes.length > 1024 * 1024 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+          return fail(res, 400, 'Invalid thumbnail');
+        }
+        const thumbnailFilename = entry.id + '-thumbnail.png';
+        fs.writeFileSync(path.join(images, thumbnailFilename), bytes, {flag: 'w', mode: 0o600});
+        entry.thumbnailFilename = thumbnailFilename;
+        persist();
+        return json(res, 200, {thumbnail: true});
+      }
+
+      if (req.method === 'PATCH' && route.startsWith('/api/videos/') ) {
+        if (!requireSessionCsrf(req, res)) return;
+        const u = auth(req, res);
+        if (!u) return;
+        const entry = db.videos.find(v => v.ref === route.split('/')[3]);
+        if (!entry || !canViewVideo(u, entry)) return fail(res, 403, 'Access denied');
+        const isOwner = entry.ownerId === u.id;
+        const canEdit = isOwner || (u.role === 'trainer' && u.approved);
+        if (!canEdit) return fail(res, 403, 'Only the owner or an approved trainer may edit the title');
+        const x = JSON.parse((await body(req)).toString());
+        const title = String(x.title || '').trim();
+        if (title.length < 3 || title.length > 100) return fail(res, 400, 'Title must be 3 to 100 characters');
+        entry.title = title;
+        persist();
+        return json(res, 200, {video: publicVideo(entry)});
       }
 
       if (req.method === 'GET' && route === '/api/videos') {
@@ -558,6 +633,23 @@ export function createServer() {
         if (!entry || !canViewVideo(u, entry)) return fail(res, 403, 'Access denied');
         res.writeHead(200, {'Content-Type': entry.mime, 'Content-Length': entry.bytes, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
         return fs.createReadStream(path.join(media, entry.filename)).pipe(res);
+      }
+
+      if (req.method === 'GET' && route.startsWith('/api/videos/') && route.endsWith('/thumbnail')) {
+        const u = auth(req, res);
+        if (!u) return;
+        const entry = db.videos.find(v => v.ref === route.split('/')[3]);
+        if (!entry || !canViewVideo(u, entry)) return fail(res, 403, 'Access denied');
+        if (!entry.thumbnailFilename || !fs.existsSync(path.join(images, entry.thumbnailFilename))) {
+          res.writeHead(200, {
+            'Content-Type': 'image/svg+xml; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff'
+          });
+          return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#091d2d"/><circle cx="320" cy="180" r="72" fill="#194057"/><path d="M302 145l82 35-82 35z" fill="#d9edf4"/></svg>');
+        }
+        res.writeHead(200, {'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
+        return fs.createReadStream(path.join(images, entry.thumbnailFilename)).pipe(res);
       }
 
       if (req.method === 'POST' && route === '/api/analyses') {
@@ -616,6 +708,9 @@ export function createServer() {
         if (!target || u.id !== target.id) return fail(res, 403, 'Deletion not permitted');
         for (const video of db.videos.filter(v => v.swimmerId === target.id)) {
           try {fs.unlinkSync(path.join(media, video.filename));} catch (error) {if (error.code !== 'ENOENT') throw error;}
+          if (video.thumbnailFilename) {
+            try {fs.unlinkSync(path.join(images, video.thumbnailFilename));} catch (error) {if (error.code !== 'ENOENT') throw error;}
+          }
         }
         db.videos = db.videos.filter(v => v.swimmerId !== target.id);
         for (const a of db.analyses.filter(a => a.swimmerId === target.id && a.imageFilename)) {

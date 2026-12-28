@@ -1,4 +1,4 @@
-// SWIM ANALYTICS v0.9.9
+// SWIM ANALYTICS v0.9.10
 // Client for the authenticated local backend.
 
 if (location.pathname === '/app') {
@@ -120,40 +120,35 @@ if (location.pathname === '/app') {
     }
   }
 
-  // Improved video archive.
+  // Professional video archive.
 
-  const archiveLabel = $('archive').closest('label');
-
-  const archiveControls = createElement('div');
+  const archiveControls = $('archiveControls');
   archiveControls.style.cssText =
     'display:flex;flex-wrap:wrap;gap:12px;margin:12px 0';
 
   const videoSort = document.createElement('select');
   videoSort.id = 'videoSort';
-
   [
     ['newest', 'Nyeste videoer først'],
     ['oldest', 'Ældste videoer først'],
+    ['title', 'Alfabetisk efter titel'],
     ['name', 'Svømmernavn A-Å']
   ].forEach(([value, label]) => {
     videoSort.add(new Option(label, value));
   });
-
   const videoSortLabel = createElement('label', 'Sortér videoarkiv');
   videoSortLabel.append(videoSort);
 
   const videoSearch = document.createElement('input');
   videoSearch.type = 'search';
-  videoSearch.placeholder = 'Søg i videoarkiv';
-
-  const videoSearchLabel = createElement('label', 'Find video');
+  videoSearch.placeholder = 'Titel eller svømmer';
+  const videoSearchLabel = createElement('label', 'Søg i videoarkiv');
   videoSearchLabel.append(videoSearch);
 
-  archiveControls.append(videoSortLabel, videoSearchLabel);
-  archiveLabel.before(archiveControls);
+  archiveControls.append(videoSearchLabel, videoSortLabel);
 
   const archiveSummary = createElement('p', '', 'note');
-  archiveLabel.after(archiveSummary);
+  archiveControls.after(archiveSummary);
 
   function swimmerName(id) {
     return swimmers.find(swimmer => swimmer.ref === id)?.name
@@ -164,20 +159,19 @@ if (location.pathname === '/app') {
     const selected = $('archive').value;
     const query = videoSearch.value.trim().toLocaleLowerCase('da-DK');
     const team = $('teamFilter').value;
+    const selectedPerson = $('person').value;
 
     const visible = archiveVideos
       .filter(video => {
         const swimmer = swimmers.find(
           item => item.ref === video.swimmerRef
         );
-
-        if (me.role !== 'swimmer' && team && !swimmer) {
-          return false;
-        }
-
+        if (team && video.team !== team) return false;
+        if (selectedPerson && video.swimmerRef !== selectedPerson) return false;
         const name = swimmerName(video.swimmerRef);
-
-        return name.toLocaleLowerCase('da-DK').includes(query);
+        const title = String(video.title || '').toLocaleLowerCase('da-DK');
+        return name.toLocaleLowerCase('da-DK').includes(query)
+          || title.includes(query);
       })
       .sort((a, b) => {
         if (videoSort.value === 'name') {
@@ -185,9 +179,10 @@ if (location.pathname === '/app') {
             swimmerName(b.swimmerRef), 'da-DK'
           );
         }
-
+        if (videoSort.value === 'title') {
+          return String(a.title || '').localeCompare(String(b.title || ''), 'da-DK');
+        }
         const direction = videoSort.value === 'oldest' ? 1 : -1;
-
         return direction * (
           new Date(a.createdAt).getTime()
           - new Date(b.createdAt).getTime()
@@ -199,15 +194,8 @@ if (location.pathname === '/app') {
     );
 
     for (const video of visible) {
-      const name = swimmerName(video.swimmerRef);
-      const date = formatDate(video.createdAt);
-      const size = Math.round(video.bytes / 1024 / 1024 * 10) / 10;
-
       $('archive').add(
-        new Option(
-          `${name} · ${date} · ${size} MB`,
-          video.ref
-        )
+        new Option(video.title || 'Video uden titel', video.ref)
       );
     }
 
@@ -217,6 +205,70 @@ if (location.pathname === '/app') {
 
     archiveSummary.textContent =
       `${visible.length} video(er) i arkivet`;
+
+    const cards = $('videoCards');
+    cards.replaceChildren();
+    for (const video of visible) {
+      const card = createElement('article', undefined, 'video-card');
+      const image = document.createElement('img');
+      image.src = '/api/videos/' + encodeURIComponent(video.ref) + '/thumbnail';
+      image.alt = `Miniature: ${video.title || 'Video'}`;
+      image.loading = 'lazy';
+
+      const body = createElement('div', undefined, 'video-card-body');
+      const title = createElement('h3', video.title || 'Video uden titel');
+      const details = document.createElement('dl');
+      const addDetail = (label, value) => {
+        details.append(createElement('dt', label), createElement('dd', value));
+      };
+      addDetail('Svømmer', swimmerName(video.swimmerRef));
+      addDetail('Hold', video.team || 'Ikke angivet');
+      addDetail('Upload', formatDate(video.createdAt));
+      if (video.duration) {
+        const minutes = Math.floor(video.duration / 60);
+        const seconds = Math.round(video.duration % 60).toString().padStart(2, '0');
+        addDetail('Varighed', `${minutes}:${seconds}`);
+      }
+
+      const open = createElement('button', 'Åbn video');
+      open.type = 'button';
+      open.addEventListener('click', () => {
+        $('archive').value = video.ref;
+        $('archive').dispatchEvent(new Event('change'));
+      });
+      body.append(title, details, open);
+
+      const canEdit = me.role === 'trainer' && me.approved
+        || video.ownerRef === me.ref;
+      if (canEdit) {
+        const edit = document.createElement('div');
+        edit.className = 'video-card-title-edit';
+        const input = document.createElement('input');
+        input.value = video.title || '';
+        input.minLength = 3;
+        input.maxLength = 100;
+        input.setAttribute('aria-label', 'Redigér videotitel');
+        const save = createElement('button', 'Gem titel');
+        save.type = 'button';
+        save.addEventListener('click', async () => {
+          try {
+            await api('/api/videos/' + encodeURIComponent(video.ref), {
+              method: 'PATCH',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({title: input.value})
+            });
+            await loadArchive();
+            say('Videotitel opdateret.');
+          } catch (error) {
+            say(error.message);
+          }
+        });
+        edit.append(input, save);
+        body.append(edit);
+      }
+      card.append(image, body);
+      cards.append(card);
+    }
   }
 
   async function loadSwimmers() {
@@ -409,6 +461,12 @@ if (location.pathname === '/app') {
     const swimmerRef = $('person').value;
 
     if (!file || !swimmerRef) return;
+    const titleInput = $('videoTitle');
+    const title = titleInput.value.trim();
+    if (title && (title.length < 3 || title.length > 100)) {
+      say('Videotitlen skal være på 3-100 tegn.');
+      return;
+    }
 
     videoId = null;
 
@@ -418,20 +476,88 @@ if (location.pathname === '/app') {
     }
 
     try {
+      let duration = null;
+      try {
+        const probeUrl = URL.createObjectURL(file);
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.src = probeUrl;
+        await new Promise(resolve => {
+          probe.onloadedmetadata = resolve;
+          probe.onerror = resolve;
+          setTimeout(resolve, 3000);
+        });
+        if (Number.isFinite(probe.duration) && probe.duration > 0) {
+          duration = probe.duration;
+        }
+        URL.revokeObjectURL(probeUrl);
+      } catch {}
+
       const result = await api(
-        '/api/videos?swimmerRef=' +
-          encodeURIComponent(swimmerRef),
+        '/api/videos?swimmerRef=' + encodeURIComponent(swimmerRef)
+          + (title ? '&title=' + encodeURIComponent(title) : '')
+          + (duration ? '&duration=' + encodeURIComponent(duration) : ''),
         {
           method: 'POST',
-          headers: { 'Content-Type': file.type },
+          headers: {
+            'Content-Type': file.type
+          },
           body: file
         }
       );
 
       videoId = result.video.ref;
 
+      try {
+        const thumbUrl = URL.createObjectURL(file);
+        const thumbVideo = document.createElement('video');
+        thumbVideo.preload = 'metadata';
+        thumbVideo.muted = true;
+        thumbVideo.playsInline = true;
+        thumbVideo.src = thumbUrl;
+        await new Promise(resolve => {
+          thumbVideo.onloadedmetadata = resolve;
+          thumbVideo.onerror = resolve;
+          setTimeout(resolve, 3000);
+        });
+        const seekTime = Number.isFinite(thumbVideo.duration)
+          ? Math.min(1, Math.max(0, thumbVideo.duration * 0.05))
+          : 0;
+        await new Promise(resolve => {
+          if (thumbVideo.readyState >= 2) return resolve();
+          thumbVideo.onseeked = resolve;
+          thumbVideo.onerror = resolve;
+          thumbVideo.currentTime = seekTime;
+          setTimeout(resolve, 3000);
+        });
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 360;
+        const context = canvas.getContext('2d');
+        if (thumbVideo.videoWidth && thumbVideo.videoHeight) {
+          const scale = Math.min(640 / thumbVideo.videoWidth, 360 / thumbVideo.videoHeight);
+          const width = thumbVideo.videoWidth * scale;
+          const height = thumbVideo.videoHeight * scale;
+          context.fillStyle = '#091d2d';
+          context.fillRect(0, 0, 640, 360);
+          context.drawImage(thumbVideo, (640 - width) / 2, (360 - height) / 2, width, height);
+          await api(
+            '/api/videos/' + encodeURIComponent(videoId) + '/thumbnail',
+            {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({image: canvas.toDataURL('image/png')})
+            }
+          );
+        }
+        URL.revokeObjectURL(thumbUrl);
+      } catch {
+        // Thumbnail generation is optional and must not invalidate the upload.
+      }
+
       await loadArchive();
 
+      $('videoTitle').value = '';
       say('Video gemt på serveren.');
     } catch (error) {
       say('Uploadfejl: ' + error.message);
@@ -562,7 +688,10 @@ if (location.pathname === '/app') {
     loadSaved().catch(error => say(error.message));
   });
 
-  $('person').addEventListener('change', renderSaved);
+  $('person').addEventListener('change', () => {
+    renderSaved();
+    renderArchive();
+  });
 
   $('archive').addEventListener('change', openArchiveVideo);
 
