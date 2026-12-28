@@ -11,6 +11,8 @@ if (location.pathname === '/app') {
   let savedAnalyses = [];
   let loadedUrl = null;
   let activeSwimmerRef = null;
+  let trainerWorkflowStep = 1;
+  const completedTrainerSteps = new Set();
 
   window.asSelectedVideoId = () => videoId;
 
@@ -67,6 +69,102 @@ if (location.pathname === '/app') {
   }
 
   const personSelect = $('person');
+
+  function currentSwimmerName() {
+    return swimmers.find(swimmer => swimmer.ref === activeSwimmerRef)?.name
+      || swimmers.find(swimmer => swimmer.ref === personSelect.value)?.name
+      || 'Ingen svømmer valgt';
+  }
+
+  function updateTrainerProgress() {
+    const nav = $('trainerProgress');
+    if (!nav) return;
+    nav.querySelectorAll('[data-step]').forEach(button => {
+      const step = Number(button.dataset.step);
+      button.classList.toggle('completed', completedTrainerSteps.has(step));
+      if (step === trainerWorkflowStep) {
+        button.setAttribute('aria-current', 'step');
+      } else {
+        button.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  function renderSaveSummary() {
+    const host = $('saveSummary');
+    if (!host) return;
+    const swimmer = swimmers.find(item => item.ref === activeSwimmerRef);
+    const video = archiveVideos.find(item => item.ref === videoId);
+    const analysis = window.asLatestAnalysis?.();
+    const fields = [
+      ['Svømmer', swimmer?.name || personSelect.options[personSelect.selectedIndex]?.text || 'Ikke valgt'],
+      ['Hold', swimmer?.team || 'Ikke angivet'],
+      ['Video', video?.title || 'Ikke valgt'],
+      ['Videodato', video ? formatDate(video.createdAt) : 'Ikke angivet'],
+      ['Kommentar', analysis?.comment || 'Ingen teknisk kommentar'],
+      ['Det fungerer godt', analysis?.worksWell || 'Ikke angivet'],
+      ['Forbedringsområder', analysis?.improve || 'Ikke angivet'],
+      ['Fokus', analysis?.nextFocus || 'Ikke angivet'],
+      ['Målinger', analysis?.metrics ? JSON.stringify(analysis.metrics) : 'Ingen målinger'],
+      ['Markeringer', String(analysis?.markCount || 0)]
+    ];
+    const dl = document.createElement('dl');
+    for (const [label, value] of fields) {
+      dl.append(createElement('dt', label), createElement('dd', value));
+    }
+    host.replaceChildren(dl);
+  }
+
+  function showTrainerStep(step, pushHistory = true) {
+    if (!me || me.role !== 'trainer' || !me.approved) return;
+    if (step > 1 && !activeSwimmerRef) step = 1;
+    if (step > 2 && !videoId) step = 2;
+
+    trainerWorkflowStep = step;
+    const ids = [
+      'accountPanel', 'videoChoiceSection', 'uploadSection',
+      'videoSection', 'drawSection', 'measureSection',
+      'saveStep', 'trainerArchiveSection', 'analysisCompare'
+    ];
+    for (const id of ids) {
+      const element = $(id);
+      if (element) element.hidden = true;
+    }
+
+    if (step === 1) $('accountPanel').hidden = false;
+    if (step === 2) {
+      $('accountPanel').hidden = false;
+      $('videoChoiceSection').hidden = false;
+      $('uploadSection').hidden = false;
+    }
+    if (step === 3) {
+      $('videoSection').hidden = false;
+      $('drawSection').hidden = false;
+      $('measureSection').hidden = false;
+    }
+    if (step === 4) {
+      $('saveStep').hidden = false;
+      renderSaveSummary();
+    }
+    if (step === 5) {
+      if ($('trainerArchiveSection')) $('trainerArchiveSection').hidden = false;
+      if ($('analysisCompare')) $('analysisCompare').hidden = false;
+    }
+
+    if (activeSwimmerRef) {
+      $('swimmerStatusLine').hidden = false;
+      $('activeSwimmerStatus').textContent =
+        `${currentSwimmerName()} · ${swimmers.find(item => item.ref === activeSwimmerRef)?.team || 'Intet hold'}`;
+    } else {
+      $('swimmerStatusLine').hidden = true;
+    }
+
+    updateTrainerProgress();
+    if (pushHistory) {
+      const hash = `#step-${step}`;
+      if (location.hash !== hash) history.pushState({trainerStep: step}, '', hash);
+    }
+  }
 
   function renderSwimmers() {
     const previous = personSelect.value;
@@ -736,6 +834,10 @@ if (location.pathname === '/app') {
       const entry = archiveVideos.find(item => item.ref === id);
 
       if (entry) {
+        if ($('analysisVideoHeader')) {
+          $('analysisVideoHeader').textContent =
+            `${currentSwimmerName()} · ${entry.title || 'Video uden titel'} · ${formatDate(entry.createdAt)}`
+        }
         const option = [...$('person').options].find(
           item => item.value === entry.swimmerRef
         );
@@ -754,6 +856,9 @@ if (location.pathname === '/app') {
         $('videoSection').hidden = false;
         $('drawSection').hidden = false;
         $('measureSection').hidden = false;
+        completedTrainerSteps.add(1);
+        completedTrainerSteps.add(2);
+        showTrainerStep(3);
       }
       say(me.role === 'trainer' && me.approved
         ? 'Video klar til analyse.'
@@ -1083,11 +1188,13 @@ if (location.pathname === '/app') {
       const video = $('videoSection');
       const draw = $('drawSection');
       const measure = $('measureSection');
+      const saveStep = $('saveStep');
       account.after(choice);
       choice.after(upload);
       upload.after(video);
       video.after(draw);
       draw.after(measure);
+      measure.after(saveStep);
 
       const archive = createElement('section', undefined, 'card wide');
       archive.id = 'trainerArchiveSection';
@@ -1100,10 +1207,10 @@ if (location.pathname === '/app') {
       const comparison = $('analysisCompare');
       if (comparison) {
         comparison._serverPlacement = true;
-        measure.after(comparison);
+        saveStep.after(comparison);
         comparison.after(archive);
       } else {
-        measure.after(archive);
+        saveStep.after(archive);
       }
 
       const staticHistory = $('history')?.closest('section');
@@ -1113,6 +1220,9 @@ if (location.pathname === '/app') {
       $('videoSection').hidden = true;
       $('drawSection').hidden = true;
       $('measureSection').hidden = true;
+      $('saveStep').hidden = true;
+      $('trainerProgress').hidden = false;
+      showTrainerStep(1, false);
     }
 
     say('Klar. Vælg en svømmer og en video.');
@@ -1158,6 +1268,7 @@ if (location.pathname === '/app') {
     video.load();
     renderSaved();
     renderArchive();
+    if (me.role === 'trainer' && me.approved) showTrainerStep(1);
   });
   $('chooseSwimmer')?.addEventListener('click', () => {
     if (!$('person').value) {
@@ -1168,6 +1279,11 @@ if (location.pathname === '/app') {
       (window.asLatestAnalysis?.() || window.asHasUnsavedWork?.()) &&
       !confirm('Der er analysearbejde, der ikke er gemt. Skift svømmer alligevel?')) return;
     activeSwimmerRef = $('person').value;
+    completedTrainerSteps.add(1);
+    $('swimmerStatusLine').hidden = false;
+    $('activeSwimmerStatus').textContent =
+      `${currentSwimmerName()} · ${swimmers.find(item => item.ref === activeSwimmerRef)?.team || 'Intet hold'}`;
+    showTrainerStep(2);
     $('switchSwimmer').hidden = false;
     $('videoChoiceSection').hidden = false;
     $('uploadSection').hidden = false;
@@ -1203,7 +1319,11 @@ if (location.pathname === '/app') {
     video.load();
     renderSaved();
     renderArchive();
+    showTrainerStep(1);
     say('Vælg en anden svømmer.');
+  });
+  $('statusSwitchSwimmer')?.addEventListener('click', () => {
+    $('switchSwimmer')?.click();
   });
 
   $('archive').addEventListener('change', openArchiveVideo);
@@ -1220,6 +1340,101 @@ if (location.pathname === '/app') {
   });
 
   $('uploadVideo').addEventListener('click', uploadVideo);
+  $('toSaveStep')?.addEventListener('click', () => {
+    if (!videoId) {
+      say('Vælg en video, før du går til gem og afslut.');
+      showTrainerStep(2);
+      return;
+    }
+    completedTrainerSteps.add(3);
+    showTrainerStep(4);
+  });
+
+  $('trainerProgress')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-step]');
+    if (!button) return;
+    showTrainerStep(Number(button.dataset.step));
+  });
+  $('backToVideoChoice')?.addEventListener('click', () => showTrainerStep(2));
+
+  window.addEventListener('popstate', event => {
+    if (me?.role === 'trainer' && me.approved) {
+      const step = event.state?.trainerStep
+        || Number((location.hash.match(/step-(\d+)/)?.[1]) || 1);
+      showTrainerStep(step, false);
+    }
+  });
+
+  window.addEventListener('beforeunload', event => {
+    if (me?.role === 'trainer' && me.approved
+      && (window.asLatestAnalysis?.() || window.asHasUnsavedWork?.())) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+
+  $('saveFinalAnalysis')?.addEventListener('click', async () => {
+    if ($('saveFinalAnalysis').disabled) return;
+    if (!window.asLatestAnalysis?.()) {
+      $('save').click();
+    }
+    const analysis = window.asLatestAnalysis?.();
+    if (!analysis) {
+      $('saveFinalStatus').textContent =
+        'Tag først et stilbillede eller tilføj analysearbejde.';
+      return;
+    }
+
+    $('saveFinalAnalysis').disabled = true;
+    $('saveFinalStatus').textContent = 'Gemmer analysen og afventer serverbekræftelse…';
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error('Ingen bekræftelse fra serveren')),
+          12000
+        );
+        window.dispatchEvent(new CustomEvent('swim:save-final', {
+          detail: {
+            analysis,
+            swimmer: activeSwimmerRef,
+            resolve: value => {
+              clearTimeout(timeout);
+              resolve(value);
+            },
+            reject: error => {
+              clearTimeout(timeout);
+              reject(error);
+            }
+          }
+        }));
+      });
+      if (!result?.saved) throw new Error('Serveren bekræftede ikke lagringen.');
+      window.asResetAfterSave?.();
+      await loadSaved();
+      $('saveFinalStatus').textContent =
+        'Analyse gemt på serveren. Analysearbejdet er nulstillet.';
+      $('saveSuccessActions').hidden = false;
+      completedTrainerSteps.add(4);
+      updateTrainerProgress();
+      videoId = null;
+    } catch (error) {
+      $('saveFinalStatus').textContent =
+        'Analysen blev ikke gemt: ' + error.message +
+        ' Alle felter, markeringer og stilbilleder er bevaret.';
+    } finally {
+      $('saveFinalAnalysis').disabled = false;
+    }
+  });
+
+  $('newVideoAction')?.addEventListener('click', () => {
+    $('saveSuccessActions').hidden = true;
+    showTrainerStep(2);
+  });
+  $('newSwimmerAction')?.addEventListener('click', () => {
+    $('saveSuccessActions').hidden = true;
+    $('switchSwimmer')?.click();
+  });
+  $('historyAction')?.addEventListener('click', () => showTrainerStep(5));
 
   window.addEventListener('pagehide', () => {
     if (loadedUrl) URL.revokeObjectURL(loadedUrl);
