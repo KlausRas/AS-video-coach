@@ -542,6 +542,16 @@ test('comparison enforces swimmer ownership and pending trainer access', async (
   assert.equal(denied.response.status, 403);
 });
 
+test('comparison rejects selecting the same analysis twice', async () => {
+  const ref = globalThis.beforeCompareRef;
+  const result = await request('/api/analyses/compare', csrfOptions('POST', {
+    beforeRef: ref,
+    afterRef: ref
+  }, globalThis.pendingCookie));
+  assert.equal(result.response.status, 400);
+  assert.match(result.data.error, /samme analyse/i);
+});
+
 test('login brute-force protection rejects repeated failures', async () => {
   for (let i = 0; i < 5; i++) {
     await request('/api/login', jsonOptions('POST', {
@@ -578,7 +588,7 @@ test('archive UI exposes title search, sorting, team/profile filtering and video
   assert.match(client, /video\.title/);
   assert.match(client, /video\.swimmerRef !== selectedPerson/);
   assert.match(client, /video\.team !== team/);
-  assert.match(client, /Læsestatus/);
+  assert.match(client, /Status: /);
   assert.match(client, /Arkivér analyse/);
   assert.match(client, /analysis\.status === 'Ny'/);
   assert.match(index, /Videotitel \(3-100 tegn\)/);
@@ -618,6 +628,26 @@ test('mobile and touch requirements are represented in the frontend', () => {
   assert.match(index, /aria-live="polite"/);
   assert.match(portal, /min-height:44px/);
   assert.match(portal, /font-size:16px/);
+});
+
+test('portal and app expose the requested role, login and upload experience', () => {
+  const portal = fs.readFileSync(path.join(process.cwd(), 'server/portal.html'), 'utf8');
+  const index = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+  const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
+  assert.match(portal, /auth-grid/);
+  assert.match(portal, /Velkommen,.+result\.user\.name/);
+  assert.match(portal, /location\.replace\('\/app'\)/);
+  assert.match(portal, /Profilen er oprettet\. Du kan nu logge ind\./);
+  assert.doesNotMatch(portal, />Log ud</);
+  assert.doesNotMatch(portal, /Åbn videoanalyse/);
+  assert.match(index, /Upload eller optag video/);
+  assert.match(index, /Aktuel videoanalyse/);
+  assert.match(index, /Vælg gemt video/);
+  assert.match(index, /Skift svømmer/);
+  assert.match(index, /Log ud/);
+  assert.match(client, /Uploadfejl:/);
+  assert.match(client, /Fil og titel er bevaret/);
+  assert.match(client, /Den samme analyse kan ikke vælges/);
 });
 
 test('video range requests support mobile Safari seeking and protected CSRF writes', async () => {

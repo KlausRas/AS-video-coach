@@ -6,7 +6,10 @@
   <title>AS SWIM ANALYTICS v0.9.13 - Adgang</title>
   <style>
     *{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{font:16px system-ui;background:#092338;color:#fff;margin:0;padding:18px}
-    main{width:min(760px,100%);margin:auto}
+    main{width:min(960px,100%);margin:auto}
+    .auth-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .auth-grid section{margin:0}
+    @media(max-width:700px){.auth-grid{grid-template-columns:1fr}.auth-grid section:first-child{order:0}}
     section{background:#194057;padding:16px;margin:14px 0;border-radius:12px}
     label{display:block;font-weight:700;margin-top:8px}
     input,select,button{box-sizing:border-box;padding:10px;margin:5px 0;border-radius:7px;font-size:16px}
@@ -25,6 +28,15 @@
   <h1>AS SWIM ANALYTICS v0.9.13</h1>
   <p>Brug kun fiktive testpersoner og testdata.</p>
 
+  <div class="auth-grid">
+  <section>
+    <h2>Log ind</h2>
+    <form id="login">
+      <label>Brugernavn<input name="username" minlength="4" maxlength="20" autocomplete="username" required></label>
+      <label>Adgangskode<input name="password" type="password" autocomplete="current-password" required></label>
+      <button id="loginSubmit" type="submit">Log ind</button>
+    </form>
+  </section>
   <section>
     <h2>Opret profil</h2>
     <form id="register">
@@ -42,27 +54,7 @@
       <button id="registerSubmit" type="submit">Opret profil</button>
     </form>
   </section>
-
-  <section>
-    <h2>Log ind</h2>
-    <form id="login">
-      <label>Brugernavn<input name="username" minlength="4" maxlength="20" autocomplete="username" required></label>
-      <label>Adgangskode<input name="password" type="password" autocomplete="current-password" required></label>
-      <button id="loginSubmit" type="submit">Log ind</button>
-    </form>
-    <button id="logout" type="button">Log ud</button>
-  </section>
-
-  <section id="trainerTools" hidden>
-    <h2>Afventende godkendelser</h2>
-    <button id="pending" type="button">Opdatér liste</button>
-    <div id="approvals"></div>
-  </section>
-
-  <section>
-    <button id="me" type="button">Min profil</button>
-    <a id="appLink" href="/app" style="color:#93e8ff" hidden>Åbn videoanalyse</a>
-  </section>
+  </div>
 
   <pre id="output" role="status" aria-live="polite">Klar.</pre>
 </main>
@@ -83,7 +75,6 @@
       body:payload?JSON.stringify(payload):undefined
     });
     const data=await response.json().catch(()=>({}));
-    out(data);
     if(!response.ok)throw Error(data.error||'Fejl');
     return data;
   }
@@ -96,6 +87,7 @@
     try{
       await call('/api/register','POST',data);
       event.target.reset();
+      out('Profilen er oprettet. Du kan nu logge ind.');
     }catch(error){out({error:error.message});}
     finally{button.disabled=false;}
   });
@@ -107,27 +99,10 @@
     out('Logger ind…');
     try{
       const result=await call('/api/login','POST',data);
-      $('appLink').hidden=false;
-      if(result.user.role==='trainer'&&result.user.approved)$('trainerTools').hidden=false;
-    }catch(error){out({error:error.message});}
+      out('Velkommen, '+result.user.name+'.');
+      window.setTimeout(()=>location.replace('/app'),150);
+    }catch(error){out(error.message);}
     finally{button.disabled=false;}
-  });
-  $('logout').addEventListener('click',async()=>{await call('/api/logout','POST');$('trainerTools').hidden=true;$('appLink').hidden=true;});
-  $('me').addEventListener('click',async()=>{try{await call('/api/me');}catch(error){out({error:error.message});}});
-  $('pending').addEventListener('click',async()=>{
-    try{
-      const data=await call('/api/pending');
-      $('approvals').replaceChildren();
-      for(const u of data.users){
-        const button=document.createElement('button');
-        button.textContent=`Godkend ${u.name} (${u.role}${u.team?' · '+u.team:''})`;
-        button.onclick=async()=>{
-          try{await call('/api/approve/'+encodeURIComponent(u.ref),'POST');button.remove();}
-          catch(error){out({error:error.message});}
-        };
-        $('approvals').append(button);
-      }
-    }catch(error){out({error:error.message});}
   });
 })();
 </script>

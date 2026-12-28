@@ -192,11 +192,20 @@ if (location.pathname === '/app') {
     $('archive').replaceChildren(
       new Option('Vælg video', '')
     );
+    if ($('analysisVideo')) {
+      $('analysisVideo').replaceChildren(new Option('Vælg video', ''));
+    }
 
     for (const video of visible) {
       $('archive').add(
         new Option(video.title || 'Video uden titel', video.ref)
       );
+      if ($('analysisVideo')) {
+        const date = formatDate(video.createdAt).split(' ')[0];
+        $('analysisVideo').add(
+          new Option(`${video.title || 'Video uden titel'} · ${date}`, video.ref)
+        );
+      }
     }
 
     if (visible.some(video => video.ref === selected)) {
@@ -307,7 +316,9 @@ if (location.pathname === '/app') {
       );
 
     if (!rows.length) {
-      host.textContent = 'Ingen gemte analyser for denne svømmer.';
+      host.textContent = me.role === 'swimmer'
+        ? 'Du har endnu ikke modtaget nogen analyser fra din træner.'
+        : 'Ingen gemte analyser for denne svømmer.';
       return;
     }
 
@@ -343,7 +354,7 @@ if (location.pathname === '/app') {
 
       const status = createElement(
         'p',
-        'Læsestatus: ' + (analysis.status || 'Ny')
+        'Status: ' + (analysis.status || 'Ny')
       );
 
       card.append(date, videoTitle, status);
@@ -638,6 +649,10 @@ if (location.pathname === '/app') {
         host.append(createElement('p', 'Vælg to gemte analyser for at sammenligne.', 'missing-data'));
         return;
       }
+      if (beforeRef === afterRef) {
+        host.append(createElement('p', 'Den samme analyse kan ikke vælges som både FØR og EFTER. Vælg to forskellige analyser.', 'missing-data'));
+        return;
+      }
       try {
         const data = await api('/api/analyses/compare', {
           method: 'POST',
@@ -836,26 +851,37 @@ if (location.pathname === '/app') {
   }
 
   async function uploadVideo(event) {
-    const file = event.target.files?.[0];
-    const swimmerRef = $('person').value;
+    const file = ($('file').files?.[0] || $('fileCamera')?.files?.[0]);
+    const swimmerRef = me.role === 'swimmer' || me.role === 'trainer'
+      ? (me.role === 'trainer' && me.approved ? $('person').value : me.ref)
+      : $('person').value;
 
-    if (!file || !swimmerRef) return;
+    if (!file) {
+      $('uploadStatus').textContent = 'Vælg eller optag en video først.';
+      return;
+    }
+    if (me.role === 'trainer' && me.approved && !swimmerRef) {
+      $('uploadStatus').textContent = 'Vælg først en svømmer.';
+      return;
+    }
+    if (me.role === 'trainer' && me.approved) {
+      // Approved trainers upload to the chosen swimmer.
+    } else if (me.role === 'swimmer' || me.role === 'trainer') {
+      // Swimmers and pending trainers upload only to their private profile.
+    }
     const uploadInputs = [$('file'), $('fileCamera')].filter(Boolean);
     uploadInputs.forEach(input => input.disabled = true);
-    say('Uploader video og opretter miniature…');
+    $('uploadStatus').textContent = 'Uploader video og opretter miniature…';
     const titleInput = $('videoTitle');
     const title = titleInput.value.trim();
     if (title && (title.length < 3 || title.length > 100)) {
-      say('Videotitlen skal være på 3-100 tegn.');
+      $('uploadStatus').textContent = 'Videotitlen skal være på 3-100 tegn.';
+      uploadInputs.forEach(input => input.disabled = false);
       return;
     }
 
     videoId = null;
-
-    if (!confirm('Gem denne testvideo på den lokale backend?')) {
-      say('Upload annulleret.');
-      return;
-    }
+    let uploadSucceeded = false;
 
     try {
       let duration = null;
@@ -903,10 +929,20 @@ if (location.pathname === '/app') {
           setTimeout(resolve, 3000);
         });
         const seekTime = Number.isFinite(thumbVideo.duration)
-          ? Math.min(1, Math.max(0, thumbVideo.duration * 0.05))
+          ? (thumbVideo.duration < 1
+            ? thumbVideo.duration * 0.5
+            : Math.min(3, Math.max(1, thumbVideo.duration * 0.05)))
           : 0;
         await new Promise(resolve => {
-          if (thumbVideo.readyState >= 2) return resolve();
+          if (thumbVideo.readyState >= 2) {
+            thumbVideo.currentTime = seekTime;
+            thumbVideo.addEventListener('seeked', resolve, {once:true});
+            setTimeout(resolve, 3000);
+            return;
+          }
+          thumbVideo.onloadeddata = () => {
+            thumbVideo.currentTime = seekTime;
+          };
           thumbVideo.onseeked = resolve;
           thumbVideo.onerror = resolve;
           thumbVideo.currentTime = seekTime;
@@ -940,13 +976,14 @@ if (location.pathname === '/app') {
       await loadArchive();
 
       $('videoTitle').value = '';
-      say('Video gemt på serveren.');
+      $('uploadStatus').textContent = 'Videoen er gemt i videoarkivet.';
+      uploadSucceeded = true;
     } catch (error) {
-      say('Uploadfejl: ' + error.message);
+      $('uploadStatus').textContent = 'Uploadfejl: ' + error.message + ' Fil og titel er bevaret. Prøv igen.';
     } finally {
       [$('file'), $('fileCamera')].filter(Boolean).forEach(input => {
         input.disabled = false;
-        input.value = '';
+        if (uploadSucceeded) input.value = '';
       });
     }
   }
@@ -1020,32 +1057,58 @@ if (location.pathname === '/app') {
 
     $('accountPanel').hidden = false;
 
-    $('accountName').textContent =
-      'Logget ind: ' + me.name + ' (' + me.role + ')';
+    const heading = $('personalHeading');
+    const accountHeading = $('accountHeading');
+    $('accountName').textContent = me.name + (me.team ? ' · ' + me.team : '');
+    $('logout')?.addEventListener('click', async () => {
+      try {
+        await api('/api/logout', {method: 'POST'});
+      } finally {
+        location.replace('/portal');
+      }
+    });
 
     if (me.role === 'swimmer') {
       swimmers = [me];
-
+      heading.textContent = me.name + ' – Min svømmerprofil';
+      accountHeading.textContent = 'Mit arbejdsområde';
+      $('swimmerChooser').hidden = true;
+      $('person').replaceChildren(new Option(me.name + ' · ' + (me.team || ''), me.ref));
+      $('person').value = me.ref;
+      $('videoSection').hidden = true;
+      $('videoSectionHeading').hidden = true;
+      $('drawSection').hidden = true;
+      $('measureSection').hidden = true;
+      document.querySelector('[class="card wide"]:first-of-type')?.setAttribute('hidden', '');
+      document.querySelector('#history')?.closest('section')?.setAttribute('hidden', '');
       $('teamFilter').closest('label').hidden = true;
-      $('refreshProfiles').hidden = true;
-      searchLabel.hidden = true;
-
+      if ($('refreshProfiles')) $('refreshProfiles').hidden = true;
+      if (searchLabel) searchLabel.hidden = true;
       renderSwimmers();
     } else if (me.role === 'trainer' && !me.approved) {
       swimmers = [{...me, name: me.name + ' (egen arbejdsprofil)', role: 'trainer'}];
-
+      heading.textContent = 'Min profil – afventer trænergodkendelse';
+      accountHeading.textContent = 'Afventer trænergodkendelse';
+      $('swimmerChooser').hidden = true;
+      $('person').replaceChildren(new Option(me.name, me.ref));
+      $('person').value = me.ref;
+      $('videoSection').hidden = true;
+      $('drawSection').hidden = true;
+      $('measureSection').hidden = true;
+      document.querySelector('[class="card wide"]:first-of-type')?.setAttribute('hidden', '');
+      document.querySelector('#history')?.closest('section')?.setAttribute('hidden', '');
       $('teamFilter').closest('label').hidden = true;
-      $('refreshProfiles').hidden = true;
-      searchLabel.hidden = true;
-
+      if ($('refreshProfiles')) $('refreshProfiles').hidden = true;
+      if (searchLabel) searchLabel.hidden = true;
       renderSwimmers();
     } else {
+      heading.textContent = 'Trænerens arbejdsområde';
+      accountHeading.textContent = 'Godkendt træner – vælg svømmer';
+      $('person').replaceChildren(new Option('Vælg svømmer', ''));
       const teams = (await api('/api/teams')).teams;
-
       for (const team of teams) {
         $('teamFilter').add(new Option(team, team));
       }
-
       await loadSwimmers();
     }
 
@@ -1066,32 +1129,52 @@ if (location.pathname === '/app') {
   videoSort.addEventListener('change', renderArchive);
 
   $('teamFilter').addEventListener('change', () => {
+    $('person').replaceChildren(new Option('Vælg svømmer', ''));
     loadSwimmers().catch(error => say(error.message));
   });
 
-  $('refreshProfiles').addEventListener('click', () => {
+  if ($('refreshProfiles')) $('refreshProfiles').addEventListener('click', () => {
     loadSwimmers().catch(error => say(error.message));
   });
-
-  $('refreshArchive').addEventListener('click', () => {
+  if ($('refreshArchive')) $('refreshArchive').addEventListener('click', () => {
     loadArchive().catch(error => say(error.message));
   });
-
-  $('refreshSaved').addEventListener('click', () => {
+  if ($('refreshSaved')) $('refreshSaved').addEventListener('click', () => {
     loadSaved().catch(error => say(error.message));
   });
 
   $('person').addEventListener('change', () => {
+    if (me.role !== 'trainer' || me.approved) {
+      // Approved trainers open the profile only with the choose button.
+    }
+  });
+  $('chooseSwimmer')?.addEventListener('click', () => {
+    if (!$('person').value) {
+      say('Vælg en svømmer først.');
+      return;
+    }
+    if (window.asLatestAnalysis?.() && !confirm('Der er analysearbejde, der ikke er gemt. Skift svømmer alligevel?')) return;
+    $('switchSwimmer').hidden = false;
     renderSaved();
     renderArchive();
+    say('Svømmerprofil valgt.');
+  });
+  $('switchSwimmer')?.addEventListener('click', () => {
+    if (window.asLatestAnalysis?.() && !confirm('Der er analysearbejde, der ikke er gemt. Skift svømmer alligevel?')) return;
+    $('person').value = '';
+    $('switchSwimmer').hidden = true;
+    renderSaved();
+    renderArchive();
+    say('Vælg en anden svømmer.');
   });
 
   $('archive').addEventListener('change', openArchiveVideo);
+  $('analysisVideo')?.addEventListener('change', () => {
+    $('archive').value = $('analysisVideo').value;
+    $('archive').dispatchEvent(new Event('change'));
+  });
 
-  $('file').addEventListener('change', uploadVideo);
-  if ($('fileCamera')) {
-    $('fileCamera').addEventListener('change', uploadVideo);
-  }
+  $('uploadVideo').addEventListener('click', uploadVideo);
 
   window.addEventListener('pagehide', () => {
     if (loadedUrl) URL.revokeObjectURL(loadedUrl);
