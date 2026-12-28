@@ -341,16 +341,24 @@ if (location.pathname === '/app') {
         addDetail('Varighed', `${minutes}:${seconds}`);
       }
 
-      const open = createElement('button', 'Åbn video');
+      const open = createElement('button', me.role === 'swimmer' ? 'Afspil video' : 'Åbn video');
       open.type = 'button';
       open.addEventListener('click', () => {
         $('archive').value = video.ref;
         $('archive').dispatchEvent(new Event('change'));
+        if (me.role === 'swimmer') {
+          $('videoSection').hidden = false;
+          $('swimmerVideosTab').click();
+        }
       });
       body.append(title, details, open);
 
       const canEdit = me.role === 'trainer' && me.approved
-        || video.ownerRef === me.ref;
+        || (me.role === 'trainer' && video.ownerRef === me.ref);
+      const hasAnalysis = savedAnalyses.some(analysis => analysis.videoRef === video.ref);
+      if (me.role === 'swimmer') {
+        addDetail('Analyse', hasAnalysis ? 'Analyse tilgængelig' : 'Ikke analyseret endnu');
+      }
       const refreshThumb = createElement('button', 'Opdater miniature');
       refreshThumb.type = 'button';
       refreshThumb.style.marginTop = '8px';
@@ -371,7 +379,7 @@ if (location.pathname === '/app') {
           refreshThumb.textContent = 'Opdaterer miniature';
         }
       });
-      body.append(refreshThumb);
+      if (me.role !== 'swimmer') body.append(refreshThumb);
       if (canEdit) {
         const edit = document.createElement('div');
         edit.className = 'video-card-title-edit';
@@ -468,6 +476,9 @@ if (location.pathname === '/app') {
             detail.append(createElement('h5', 'Trænerens kommentar:'));
             detail.append(createElement('p', frame.comment));
           }
+          if (Array.isArray(frame.marks) && frame.marks.length) {
+            detail.append(createElement('p', `Markeringer: ${frame.marks.length}`));
+          }
           if (frame.measurements) detail.append(createElement('p', `Målinger: ${JSON.stringify(frame.measurements)}`));
         }
       }
@@ -480,13 +491,17 @@ if (location.pathname === '/app') {
       }
 
       const fields = [
-        ['Teknisk kommentar', analysis.comment],
+        ['Trænerens kommentar:', analysis.comment],
         ['Det fungerer godt', analysis.worksWell],
         ['Det kan forbedres', analysis.improve],
         ['Fokus til næste træning', analysis.nextFocus]
       ];
       for (const [label, value] of fields) {
-        if (value) detail.append(createElement('p', `${label}: ${value}`));
+        if (value) {
+          const row = document.createElement('p');
+          row.append(createElement('strong', label), document.createTextNode(' ' + value));
+          detail.append(row);
+        }
       }
       if (analysis.measurements) {
         detail.append(createElement('p', `Målinger: ${JSON.stringify(analysis.measurements, null, 2)}`));
@@ -503,7 +518,10 @@ if (location.pathname === '/app') {
             images.append(image);
           }
           detail.append(images);
-          if (comparison.comment) detail.append(createElement('p', comparison.comment));
+          if (comparison.comment) {
+            detail.append(createElement('h5', 'Trænerens kommentar:'));
+            detail.append(createElement('p', comparison.comment));
+          }
         }
       }
       const back = createElement('button', 'Tilbage til analyser');
@@ -559,8 +577,10 @@ if (location.pathname === '/app') {
     renderGroup('Mine nye analyser', newRows, 'Ingen nye analyser.');
     renderGroup('Tidligere analyser', previousRows, 'Ingen tidligere analyser.');
 
-    const comparison = ensureComparisonUI();
-    comparison.refreshComparisonOptions();
+    if (me.role === 'trainer' && me.approved) {
+      const comparison = ensureComparisonUI();
+      comparison.refreshComparisonOptions();
+    }
   }
 
   // Server-backed analysis comparison for the selected swimmer.
@@ -1393,13 +1413,14 @@ if (location.pathname === '/app') {
       await loadArchive();
 
       $('videoTitle').value = '';
+      $('selectedUploadFile').textContent = 'Ingen videofil valgt.';
       $('uploadStatus').textContent = 'Videoen er gemt i videoarkivet.';
       uploadSucceeded = true;
       cameraRecordedFile = null;
       window.asResetAfterSave?.();
       $('archive').value = videoId;
       $('analysisVideo').value = videoId;
-      await openArchiveVideo();
+      if (me.role !== 'swimmer') await openArchiveVideo();
     } catch (error) {
       $('uploadStatus').textContent = 'Uploadfejl: ' + error.message + ' Fil og titel er bevaret. Prøv igen.';
     } finally {
@@ -1485,6 +1506,104 @@ if (location.pathname === '/app') {
     }
   });
 
+  function createSwimmerDashboard() {
+    const main = document.querySelector('main');
+    const style = document.createElement('style');
+    style.textContent = `
+      .swimmer-navigation{display:grid;grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 4px}
+      .swimmer-navigation button{min-height:58px;font-size:15px!important}
+      .swimmer-navigation button[aria-selected="true"]{background:#7b71e0!important;color:#fff!important;border-color:#7b71e0!important}
+      .swimmer-panel{min-width:0}
+      .swimmer-panel>h2{font-size:clamp(21px,4vw,28px)}
+      .swimmer-panel #uploadSection,.swimmer-panel #videoSection{margin:0}
+      .swimmer-profile{display:grid;grid-template-columns:minmax(100px,180px) 1fr;gap:12px;margin:0}
+      .swimmer-profile dt{font-weight:700}
+      .swimmer-profile dd{margin:0}
+      .swimmer-player-only #videoSection .swim-layout{grid-template-columns:1fr}
+      .swimmer-player-only #videoSection .swim-rail{display:none!important}
+      .swimmer-player-only #videoSectionHeading,.swimmer-player-only #analysisVideoHeader,
+      .swimmer-player-only #backToVideoChoice,.swimmer-player-only #rotationIntervals,
+      .swimmer-player-only #rotationInfo,.swimmer-player-only #timeInfo,
+      .swimmer-player-only #videoSection>.note,
+      .swimmer-player-only #videoSection>.row:not(#playbackControls),
+      .swimmer-player-only #videoSection>label,.swimmer-player-only #seekGo{display:none!important}
+      @media(max-width:700px){.swimmer-navigation{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.swimmer-navigation button{min-height:62px;font-size:16px!important}.swimmer-profile{grid-template-columns:1fr}}
+    `;
+    document.head.append(style);
+
+    const nav = createElement('nav', undefined, 'swimmer-navigation');
+    nav.setAttribute('aria-label', 'Personlig navigation');
+    nav.setAttribute('role', 'tablist');
+    const sections = [
+      ['Upload video', 'upload'],
+      ['Mine analyser', 'analyses'],
+      ['Mine videoer', 'videos'],
+      ['Min profil', 'profile']
+    ].map(([label, key]) => {
+      const panel = createElement('section', undefined, 'card wide swimmer-panel');
+      panel.id = `swimmer${key[0].toUpperCase()}${key.slice(1)}Panel`;
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-label', label);
+      panel.append(createElement('h2', label));
+      const button = createElement('button', label);
+      button.type = 'button';
+      button.id = `swimmer${key[0].toUpperCase()}${key.slice(1)}Tab`;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', panel.id);
+      button.addEventListener('click', () => {
+        for (const section of sections) {
+          section.panel.hidden = section.panel !== panel;
+          section.button.setAttribute('aria-selected', String(section.button === button));
+          section.button.tabIndex = section.button === button ? 0 : -1;
+        }
+      });
+      nav.append(button);
+      return {button, panel, key};
+    });
+
+    const upload = sections.find(item => item.key === 'upload').panel;
+    upload.append($('uploadSection'));
+    $('uploadSection').hidden = false;
+
+    const analyses = sections.find(item => item.key === 'analyses').panel;
+    analyses.append($('savedAnalyses'));
+
+    const videos = sections.find(item => item.key === 'videos').panel;
+    videos.append($('videoCards'), $('videoSection'));
+    $('videoSection').hidden = true;
+    $('videoSection').classList.add('swimmer-player-only');
+
+    const profile = sections.find(item => item.key === 'profile').panel;
+    const details = createElement('dl', undefined, 'swimmer-profile');
+    for (const [label, value] of [
+      ['Navn', me.name],
+      ['Hold', me.team || 'Ikke angivet'],
+      ['Kontostatus', me.approved ? 'Godkendt svømmer' : 'Afventer godkendelse'],
+      ['Brugernavn', me.username || 'Ikke angivet']
+    ]) {
+      details.append(createElement('dt', label), createElement('dd', value));
+    }
+    const logout = createElement('button', 'Log ud');
+    logout.type = 'button';
+    logout.addEventListener('click', () => $('logout').click());
+    profile.append(details, logout);
+
+    main.prepend(...sections.map(item => item.panel));
+    main.prepend(nav);
+    nav.addEventListener('keydown', event => {
+      const button = event.target.closest('[role="tab"]');
+      if (!button) return;
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      const current = sections.findIndex(item => item.button === button);
+      const offset = event.key === 'ArrowRight' ? 1 : -1;
+      const next = sections[(current + offset + sections.length) % sections.length];
+      next.button.focus();
+      next.button.click();
+    });
+    sections[0].button.click();
+  }
+
   async function init() {
     try {
       me = (await api('/api/me')).user;
@@ -1493,7 +1612,7 @@ if (location.pathname === '/app') {
       return;
     }
 
-    $('accountPanel').hidden = false;
+    $('accountPanel').hidden = me.role === 'swimmer';
 
     const heading = $('personalHeading');
     const accountHeading = $('accountHeading');
@@ -1508,22 +1627,23 @@ if (location.pathname === '/app') {
 
     if (me.role === 'swimmer') {
       swimmers = [me];
-      heading.textContent = me.name + ' – Min svømmerprofil';
-      accountHeading.textContent = 'Mit videoarkiv';
+      heading.textContent = 'SWIM ANALYTICS';
+      accountHeading.textContent = 'Mine videoer';
       $('swimmerChooser').hidden = true;
       $('person').replaceChildren(new Option(me.name + ' · ' + (me.team || ''), me.ref));
       $('person').value = me.ref;
-      $('videoSection').hidden = false;
+      $('videoSection').hidden = true;
       $('videoSectionHeading').hidden = false;
       $('videoSectionHeading').textContent = 'Afspil video';
       $('drawSection').hidden = true;
       $('measureSection').hidden = true;
       document.querySelector('[class="card wide"]:first-of-type')?.setAttribute('hidden', '');
+      document.querySelector('header .note')?.setAttribute('hidden', '');
       document.querySelector('#history')?.closest('section')?.setAttribute('hidden', '');
+      document.querySelector('main>section:last-of-type')?.setAttribute('hidden', '');
       $('teamFilter').closest('label').hidden = true;
       if ($('refreshProfiles')) $('refreshProfiles').hidden = true;
       document.body.classList.add('swimmer-player-only');
-      $('accountName').insertAdjacentElement('afterend', $('uploadSection'));
       renderSwimmers();
     } else if (me.role === 'trainer' && !me.approved) {
       swimmers = [{...me, name: me.name + ' (egen arbejdsprofil)', role: 'trainer'}];
@@ -1557,7 +1677,19 @@ if (location.pathname === '/app') {
     await loadArchive();
     await loadSaved();
 
-    if (me.role === 'swimmer' || (me.role === 'trainer' && !me.approved)) {
+    if (me.role === 'swimmer') {
+      renderArchive();
+      $('accountPanel').hidden = true;
+      createSwimmerDashboard();
+      for (const input of [$('file'), $('fileCamera')]) {
+        input?.addEventListener('change', () => {
+          const file = input.files?.[0];
+          $('selectedUploadFile').textContent = file
+            ? `Valgt fil: ${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`
+            : 'Ingen videofil valgt.';
+        });
+      }
+    } else if (me.role === 'trainer' && !me.approved) {
       const panel = $('accountPanel');
       const saved = $('savedAnalyses');
       const controls = $('archiveControls');
@@ -1795,6 +1927,8 @@ if (location.pathname === '/app') {
         preview.hidden = false;
         $('videoTitle').value = $('videoTitle').value || 'Kameraoptagelse';
         $('uploadStatus').textContent = 'Optagelsen er klar. Angiv titel og tryk Upload video.';
+        $('selectedUploadFile').textContent =
+          `Valgt fil: ${cameraRecordedFile.name} · ${(cameraRecordedFile.size / (1024 * 1024)).toFixed(1)} MB`;
         $('cameraStop').hidden = true;
         $('cameraStart').hidden = false;
       }, {once: true});
@@ -1804,6 +1938,10 @@ if (location.pathname === '/app') {
       unsupported.hidden = true;
       $('uploadStatus').textContent = 'Optagelse starter nu…';
     } catch (error) {
+      cameraStream?.getTracks().forEach(track => track.stop());
+      cameraStream = null;
+      preview.srcObject = null;
+      preview.hidden = true;
       unsupported.hidden = false;
       unsupported.textContent = 'Kameraadgang blev ikke givet eller er utilgængelig. Kontrollér browserens tilladelser, eller vælg en videofil i stedet.';
     }

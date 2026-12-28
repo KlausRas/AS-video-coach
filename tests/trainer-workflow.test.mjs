@@ -103,6 +103,7 @@ test('approved trainer has five-step workflow and one active step', () => {
   }
   assert.match(client, /function showTrainerStep/);
   assert.match(client, /trainerWorkflowStep = step/);
+  assert.match(client, /if \(step === 3\) \{\s*\$\('videoSection'\)\.hidden = false;/);
   assert.match(client, /aria-current/, 'progress marks active step');
 });
 
@@ -195,6 +196,7 @@ test('camera recording uses MediaRecorder and falls back clearly', () => {
   assert.match(client, /navigator\.mediaDevices\?\.getUserMedia/);
   assert.match(client, /new MediaRecorder/);
   assert.match(client, /cameraRecordedFile/);
+  assert.match(client, /cameraStream\?\.getTracks\(\)\.forEach\(track => track\.stop\(\)\)/);
   assert.match(client, /understøttes ikke/);
 });
 

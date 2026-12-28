@@ -25,3 +25,8 @@ På den lokale `/app`-side: vælg en svømmer og klik **Opdatér analyser**. Tid
 
 ## v0.9.2: Find en sekvens præcist
 Indtast antal sekunder under **Spring til tidspunkt**, og tryk **Spring til tid**. Alternativt bruges knapperne **Billede** med korrekt FPS. Vent på visningen af den søgte position, før du tager et stilbillede. Navigationen er tidsbaseret og kan afvige fra præcise videoframes. Ved orienteringsskift: åbn **Avanceret analyse**, drej visningen og gem start- og sluttidspunkt for hvert rotationsinterval. Ved tegning på iPhone skal én finger anvendes ad gangen.
+
+## Svømmerens personlige app (1.0 Beta)
+Efter login har en godkendt svømmer fire områder: **Upload video**, **Mine analyser**, **Mine videoer** og **Min profil**. Vælg en videofil eller optag fra kameraet, giv videoen en titel, og tryk **Upload video** for at gemme den på din egen profil. Direkte kameraadgang afhænger af browser- og sidetilladelser; brug filvælgeren, hvis kameraet ikke understøttes eller tilladelse mangler.
+
+**Mine analyser** viser gemte træneranalyser. Åbn en analyse for at se samlet kommentar, stilbilleder, markeringer, målinger og sammenligninger. **Mine videoer** viser både analyserede og ikke-analyserede videoer; tryk **Afspil video** for at afspille. **Min profil** viser dine profiloplysninger og en log-ud-knap. Brug kun fiktive profiler og videoer i udviklingsmiljøet.
