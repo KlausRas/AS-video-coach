@@ -249,6 +249,27 @@ if (location.pathname === '/app') {
 
       const canEdit = me.role === 'trainer' && me.approved
         || video.ownerRef === me.ref;
+      const refreshThumb = createElement('button', 'Opdater miniature');
+      refreshThumb.type = 'button';
+      refreshThumb.style.marginTop = '8px';
+      refreshThumb.addEventListener('click', async () => {
+        try {
+          refreshThumb.disabled = true;
+          refreshThumb.textContent = 'Opdaterer…';
+          const response = await fetch('/api/videos/' + encodeURIComponent(video.ref) + '/file', {credentials: 'same-origin'});
+          if (!response.ok) throw new Error('Videofilen kunne ikke åbnes.');
+          const blob = await response.blob();
+          await generateAndSaveThumbnail(blob, video.ref);
+          await loadArchive();
+          say('Miniaturebilledet er opdateret.');
+        } catch (error) {
+          say(error.message);
+        } finally {
+          refreshThumb.disabled = false;
+          refreshThumb.textContent = 'Opdaterer miniature';
+        }
+      });
+      body.append(refreshThumb);
       if (canEdit) {
         const edit = document.createElement('div');
         edit.className = 'video-card-title-edit';
@@ -304,16 +325,93 @@ if (location.pathname === '/app') {
   function renderSaved() {
     const host = $('savedAnalyses');
     host.replaceChildren();
-
-    const selected = $('person').value;
-
+    const selected = me.role === 'swimmer' ? me.ref : $('person').value;
     const rows = savedAnalyses
       .filter(analysis => analysis.swimmerRef === selected)
-      .sort((a, b) =>
-        String(b.createdAt || '').localeCompare(
-          String(a.createdAt || '')
-        )
-      );
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+    const openDetail = async analysis => {
+      if (me.role === 'swimmer' && analysis.status === 'Ny') {
+        try {
+          const result = await api('/api/analyses/' + encodeURIComponent(analysis.ref) + '/open', {method: 'POST'});
+          Object.assign(analysis, result.analysis);
+        } catch (error) {
+          say(error.message);
+          return;
+        }
+      }
+
+      host.replaceChildren();
+      const detail = createElement('article', undefined, 'analysis-detail');
+      detail.append(createElement('h3', analysis.videoTitle || 'Analyse'));
+      detail.append(createElement('p', `Analysetdato: ${formatDate(analysis.createdAt)} · Træner: ${analysis.trainerName || 'Ukendt træner'} · Status: ${analysis.status || 'Ny'}`));
+
+      if (analysis.hasImage) {
+        const image = document.createElement('img');
+        image.src = '/api/analyses/' + encodeURIComponent(analysis.ref) + '/image';
+        image.alt = 'Fuldt annoteret stilbillede';
+        detail.append(image);
+      }
+
+      const fields = [
+        ['Teknisk kommentar', analysis.comment],
+        ['Det fungerer godt', analysis.worksWell],
+        ['Det kan forbedres', analysis.improve],
+        ['Fokus til næste træning', analysis.nextFocus]
+      ];
+      for (const [label, value] of fields) {
+        if (value) detail.append(createElement('p', `${label}: ${value}`));
+      }
+      if (analysis.measurements) {
+        detail.append(createElement('p', `Målinger: ${JSON.stringify(analysis.measurements, null, 2)}`));
+      }
+      const back = createElement('button', 'Tilbage til analyser');
+      back.type = 'button';
+      back.addEventListener('click', renderSaved);
+      const videoLink = createElement('button', 'Åbn tilhørende video');
+      videoLink.type = 'button';
+      videoLink.addEventListener('click', () => {
+        $('archive').value = analysis.videoRef;
+        window.asPendingRotationRules = analysis.rotationRules || [];
+        $('archive').dispatchEvent(new Event('change'));
+      });
+      detail.append(back, videoLink);
+      host.append(detail);
+    };
+
+    const renderGroup = (title, groupRows, emptyText) => {
+      const section = createElement('section');
+      section.append(createElement('h3', title));
+      if (!groupRows.length) {
+        section.append(createElement('p', emptyText, 'note'));
+      } else {
+        const grid = createElement('div', undefined, 'analysis-card-grid');
+        for (const analysis of groupRows) {
+          const card = createElement('article', undefined, 'analysis-card' + (analysis.status === 'Ny' ? ' analysis-card-new' : ''));
+          if (analysis.hasImage) {
+            const image = document.createElement('img');
+            image.src = '/api/analyses/' + encodeURIComponent(analysis.ref) + '/image';
+            image.alt = 'Annoteret stilbillede';
+            image.loading = 'lazy';
+            card.append(image);
+          }
+          const body = createElement('div', undefined, 'analysis-card-body');
+          body.append(createElement('h3', analysis.videoTitle || 'Video uden titel'));
+          body.append(createElement('p', `${formatDate(analysis.createdAt)} · ${analysis.trainerName || 'Ukendt træner'}`, 'note'));
+          body.append(createElement('p', `Status: ${analysis.status === 'Set' ? 'Set' : 'Ny'}`));
+          const excerpt = String(analysis.comment || analysis.worksWell || analysis.improve || analysis.nextFocus || 'Ingen feedback registreret.');
+          body.append(createElement('p', excerpt.length > 120 ? excerpt.slice(0, 117) + '…' : excerpt));
+          const open = createElement('button', 'Åbn analyse');
+          open.type = 'button';
+          open.addEventListener('click', () => openDetail(analysis));
+          body.append(open);
+          card.append(body);
+          grid.append(card);
+        }
+        section.append(grid);
+      }
+      host.append(section);
+    };
 
     if (!rows.length) {
       host.textContent = me.role === 'swimmer'
@@ -322,147 +420,10 @@ if (location.pathname === '/app') {
       return;
     }
 
-    const heading = createElement(
-      'p',
-      `${rows.length} gemte analyser`,
-      'note'
-    );
-
-    host.append(heading);
-
-    for (const analysis of rows) {
-      const card = createElement('article');
-
-      card.style.cssText =
-        'border:1px solid #d7d4cc;' +
-        'border-radius:12px;padding:14px;margin:12px 0';
-
-      if (analysis.status === 'Ny') {
-        card.style.border = '3px solid #c62847';
-        card.style.background = '#fff4f6';
-      }
-
-      const date = createElement(
-        'strong',
-        formatDate(analysis.createdAt)
-      );
-
-      const videoTitle = createElement(
-        'p',
-        'Video: ' + (analysis.videoTitle || 'Video uden titel')
-      );
-
-      const status = createElement(
-        'p',
-        'Status: ' + (analysis.status || 'Ny')
-      );
-
-      card.append(date, videoTitle, status);
-
-      const feedback = [
-        ['Teknisk kommentar', analysis.comment],
-        ['Det fungerer godt', analysis.worksWell],
-        ['Det kan forbedres', analysis.improve],
-        ['Fokus til næste træning', analysis.nextFocus]
-      ].filter(([, value]) => value);
-
-      if (feedback.length) {
-        for (const [label, value] of feedback) {
-          const line = createElement('p');
-          const strong = createElement('strong', label + ': ');
-          line.append(strong, document.createTextNode(value));
-          card.append(line);
-        }
-      } else {
-        card.append(createElement('p', 'Ingen feedback registreret.'));
-      }
-
-      if (analysis.hasImage) {
-        const image = document.createElement('img');
-
-        image.src = '/api/analyses/' +
-          encodeURIComponent(analysis.ref) + '/image';
-
-        image.alt = 'Gemt annoteret stilbillede';
-        image.loading = 'lazy';
-
-        image.style.cssText =
-          'display:block;max-width:100%;max-height:260px;' +
-          'border-radius:9px;margin:10px 0';
-
-        card.append(image);
-      }
-
-      const openButton = createElement(
-        'button',
-        'Åbn tilhørende video'
-      );
-
-      openButton.type = 'button';
-
-      openButton.addEventListener('click', async () => {
-        try {
-          if (me.role === 'swimmer') {
-            await api('/api/analyses/' + encodeURIComponent(analysis.ref) + '/open', {
-              method: 'POST'
-            });
-            await loadSaved();
-          }
-
-          await loadArchive();
-
-          const option = [...$('archive').options].find(
-            item => item.value === analysis.videoRef
-          );
-
-          if (!option) {
-            say('Videoen findes ikke i den aktuelle arkivvisning.');
-            return;
-          }
-
-          $('archive').value = analysis.videoRef;
-
-          window.asPendingRotationRules =
-            analysis.rotationRules || [];
-
-          $('archive').dispatchEvent(new Event('change'));
-
-          say('Video og rotationsregler indlæses.');
-        } catch (error) {
-          say(error.message);
-        }
-      });
-
-      card.append(openButton);
-      if (me.role === 'swimmer') {
-        const archiveButton = createElement(
-          'button',
-          analysis.status === 'Arkiveret' ? 'Genåbn analyse' : 'Arkivér analyse'
-        );
-        archiveButton.type = 'button';
-        archiveButton.style.marginTop = '8px';
-        archiveButton.addEventListener('click', async () => {
-          try {
-            if (analysis.status === 'Arkiveret') {
-              await api('/api/analyses/' + encodeURIComponent(analysis.ref) + '/open', {
-                method: 'POST'
-              });
-              say('Analysen er genåbnet.');
-            } else {
-              await api('/api/analyses/' + encodeURIComponent(analysis.ref) + '/archive', {
-                method: 'POST'
-              });
-              say('Analysen er arkiveret.');
-            }
-            await loadSaved();
-          } catch (error) {
-            say(error.message);
-          }
-        });
-        card.append(archiveButton);
-      }
-      host.append(card);
-    }
+    const newRows = rows.filter(analysis => analysis.status === 'Ny');
+    const previousRows = rows.filter(analysis => analysis.status !== 'Ny');
+    renderGroup('Mine nye analyser', newRows, 'Ingen nye analyser.');
+    renderGroup('Tidligere analyser', previousRows, 'Ingen tidligere analyser.');
 
     const comparison = ensureComparisonUI();
     comparison.refreshComparisonOptions();
@@ -793,32 +754,19 @@ if (location.pathname === '/app') {
 
   async function openArchiveVideo() {
     const id = $('archive').value;
-
     if (!id) return;
-
     try {
-      const response = await fetch(
-        '/api/videos/' + encodeURIComponent(id) + '/file',
-        { credentials: 'same-origin' }
-      );
-
-      if (!response.ok) {
-        throw new Error('Ingen adgang til videoen');
-      }
-
-      const blob = await response.blob();
-
-      if (loadedUrl) {
-        URL.revokeObjectURL(loadedUrl);
-      }
-
-      loadedUrl = URL.createObjectURL(blob);
-
       const video = $('video');
-
       video.pause();
-      video.src = loadedUrl;
+      video.removeAttribute('src');
+      video.load();
+      video.src = '/api/videos/' + encodeURIComponent(id) + '/file';
       video.muted = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      video.load();
+      video.setAttribute('aria-label', 'Afspiller valgt video');
+      video.onerror = () => say('Videoen kunne ikke åbnes. Prøv igen eller vælg en ny video.');
 
       $('sound').textContent = '🔇 Lyd fra';
       $('sound').setAttribute('aria-pressed', 'false');
@@ -844,9 +792,83 @@ if (location.pathname === '/app') {
         }
       }
 
-      say('Video klar til analyse.');
+      if (me.role === 'swimmer' || (me.role === 'trainer' && !me.approved)) {
+        document.body.classList.add('swimmer-player-only');
+      }
+      say(me.role === 'trainer' && me.approved
+        ? 'Video klar til analyse.'
+        : 'Video klar til afspilning.');
     } catch (error) {
       say(error.message);
+    }
+  }
+
+  async function generateAndSaveThumbnail(source, videoRef) {
+    const sourceUrl = URL.createObjectURL(source);
+    const probe = document.createElement('video');
+    probe.preload = 'auto';
+    probe.muted = true;
+    probe.playsInline = true;
+    probe.src = sourceUrl;
+
+    try {
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(resolve, 4000);
+        probe.addEventListener('loadeddata', () => {
+          clearTimeout(timeout);
+          resolve();
+        }, {once: true});
+        probe.addEventListener('error', () => {
+          clearTimeout(timeout);
+          reject(new Error('Miniaturegenerering mislykkedes.'));
+        }, {once: true});
+        probe.load();
+      });
+
+      if (!probe.videoWidth || !probe.videoHeight) {
+        throw new Error('Videobilledet er ikke tilgængeligt.');
+      }
+
+      let duration = Number.isFinite(probe.duration) ? probe.duration : 0;
+      const seekTime = duration > 0
+        ? (duration < 1 ? Math.max(0, duration * 0.5) : Math.min(3, duration * 0.05))
+        : 0;
+
+      if (seekTime > 0) {
+        await new Promise(resolve => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          probe.addEventListener('seeked', finish, {once: true});
+          probe.currentTime = Math.min(seekTime, Math.max(0, duration - 0.01));
+          setTimeout(finish, 4000);
+        });
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 360;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Miniaturebilledet kunne ikke tegnes.');
+      context.fillStyle = '#091d2d';
+      context.fillRect(0, 0, 640, 360);
+      const scale = Math.min(640 / probe.videoWidth, 360 / probe.videoHeight);
+      const width = probe.videoWidth * scale;
+      const height = probe.videoHeight * scale;
+      context.drawImage(probe, (640 - width) / 2, (360 - height) / 2, width, height);
+
+      await api('/api/videos/' + encodeURIComponent(videoRef) + '/thumbnail', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({image: canvas.toDataURL('image/png')})
+      });
+    } finally {
+      probe.removeAttribute('src');
+      probe.load();
+      URL.revokeObjectURL(sourceUrl);
     }
   }
 
@@ -917,58 +939,7 @@ if (location.pathname === '/app') {
       videoId = result.video.ref;
 
       try {
-        const thumbUrl = URL.createObjectURL(file);
-        const thumbVideo = document.createElement('video');
-        thumbVideo.preload = 'metadata';
-        thumbVideo.muted = true;
-        thumbVideo.playsInline = true;
-        thumbVideo.src = thumbUrl;
-        await new Promise(resolve => {
-          thumbVideo.onloadedmetadata = resolve;
-          thumbVideo.onerror = resolve;
-          setTimeout(resolve, 3000);
-        });
-        const seekTime = Number.isFinite(thumbVideo.duration)
-          ? (thumbVideo.duration < 1
-            ? thumbVideo.duration * 0.5
-            : Math.min(3, Math.max(1, thumbVideo.duration * 0.05)))
-          : 0;
-        await new Promise(resolve => {
-          if (thumbVideo.readyState >= 2) {
-            thumbVideo.currentTime = seekTime;
-            thumbVideo.addEventListener('seeked', resolve, {once:true});
-            setTimeout(resolve, 3000);
-            return;
-          }
-          thumbVideo.onloadeddata = () => {
-            thumbVideo.currentTime = seekTime;
-          };
-          thumbVideo.onseeked = resolve;
-          thumbVideo.onerror = resolve;
-          thumbVideo.currentTime = seekTime;
-          setTimeout(resolve, 3000);
-        });
-        const canvas = document.createElement('canvas');
-        canvas.width = 640;
-        canvas.height = 360;
-        const context = canvas.getContext('2d');
-        if (thumbVideo.videoWidth && thumbVideo.videoHeight) {
-          const scale = Math.min(640 / thumbVideo.videoWidth, 360 / thumbVideo.videoHeight);
-          const width = thumbVideo.videoWidth * scale;
-          const height = thumbVideo.videoHeight * scale;
-          context.fillStyle = '#091d2d';
-          context.fillRect(0, 0, 640, 360);
-          context.drawImage(thumbVideo, (640 - width) / 2, (360 - height) / 2, width, height);
-          await api(
-            '/api/videos/' + encodeURIComponent(videoId) + '/thumbnail',
-            {
-              method: 'POST',
-              headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({image: canvas.toDataURL('image/png')})
-            }
-          );
-        }
-        URL.revokeObjectURL(thumbUrl);
+        await generateAndSaveThumbnail(file, videoId);
       } catch {
         // Thumbnail generation is optional and must not invalidate the upload.
       }
@@ -1071,12 +1042,13 @@ if (location.pathname === '/app') {
     if (me.role === 'swimmer') {
       swimmers = [me];
       heading.textContent = me.name + ' – Min svømmerprofil';
-      accountHeading.textContent = 'Mit arbejdsområde';
+      accountHeading.textContent = 'Mit videoarkiv';
       $('swimmerChooser').hidden = true;
       $('person').replaceChildren(new Option(me.name + ' · ' + (me.team || ''), me.ref));
       $('person').value = me.ref;
-      $('videoSection').hidden = true;
-      $('videoSectionHeading').hidden = true;
+      $('videoSection').hidden = false;
+      $('videoSectionHeading').hidden = false;
+      $('videoSectionHeading').textContent = 'Afspil video';
       $('drawSection').hidden = true;
       $('measureSection').hidden = true;
       document.querySelector('[class="card wide"]:first-of-type')?.setAttribute('hidden', '');
@@ -1084,6 +1056,8 @@ if (location.pathname === '/app') {
       $('teamFilter').closest('label').hidden = true;
       if ($('refreshProfiles')) $('refreshProfiles').hidden = true;
       if (searchLabel) searchLabel.hidden = true;
+      document.body.classList.add('swimmer-player-only');
+      $('accountName').insertAdjacentElement('afterend', $('uploadSection'));
       renderSwimmers();
     } else if (me.role === 'trainer' && !me.approved) {
       swimmers = [{...me, name: me.name + ' (egen arbejdsprofil)', role: 'trainer'}];
@@ -1092,7 +1066,8 @@ if (location.pathname === '/app') {
       $('swimmerChooser').hidden = true;
       $('person').replaceChildren(new Option(me.name, me.ref));
       $('person').value = me.ref;
-      $('videoSection').hidden = true;
+      $('videoSection').hidden = false;
+      $('videoSectionHeading').textContent = 'Afspil egen video';
       $('drawSection').hidden = true;
       $('measureSection').hidden = true;
       document.querySelector('[class="card wide"]:first-of-type')?.setAttribute('hidden', '');
@@ -1100,6 +1075,8 @@ if (location.pathname === '/app') {
       $('teamFilter').closest('label').hidden = true;
       if ($('refreshProfiles')) $('refreshProfiles').hidden = true;
       if (searchLabel) searchLabel.hidden = true;
+      document.body.classList.add('swimmer-player-only');
+      $('accountName').insertAdjacentElement('afterend', $('uploadSection'));
       renderSwimmers();
     } else {
       heading.textContent = 'Trænerens arbejdsområde';
@@ -1114,6 +1091,24 @@ if (location.pathname === '/app') {
 
     await loadArchive();
     await loadSaved();
+
+    if (me.role === 'swimmer' || (me.role === 'trainer' && !me.approved)) {
+      const panel = $('accountPanel');
+      const saved = $('savedAnalyses');
+      const controls = $('archiveControls');
+      const summary = controls.nextElementSibling;
+      const cards = $('videoCards');
+      const archiveHeading = createElement('h2', 'Mit videoarkiv');
+      const upload = $('uploadSection');
+      upload.after(saved);
+      const comparison = $('analysisCompare');
+      if (comparison) saved.after(comparison);
+      if (comparison) comparison.after(archiveHeading, controls);
+      else saved.after(archiveHeading, controls);
+      if (summary) controls.after(summary);
+      if (summary) summary.after(cards);
+      else controls.after(cards);
+    }
 
     say('Klar. Vælg en svømmer og en video.');
   }

@@ -30,4 +30,4 @@ jobs:
           node --check server/migrate.mjs
 
       - name: Run isolated user management tests
-        run: node --test tests/user-management.test.mjs
+        run: node --test tests/*.test.mjs

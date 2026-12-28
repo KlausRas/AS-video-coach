@@ -589,10 +589,31 @@ test('archive UI exposes title search, sorting, team/profile filtering and video
   assert.match(client, /video\.swimmerRef !== selectedPerson/);
   assert.match(client, /video\.team !== team/);
   assert.match(client, /Status: /);
-  assert.match(client, /Arkivér analyse/);
+  assert.doesNotMatch(client, /Arkivér analyse/);
   assert.match(client, /analysis\.status === 'Ny'/);
   assert.match(index, /Videotitel \(3-100 tegn\)/);
   assert.match(index, /accept="video\/mp4,video\/webm,video\/quicktime/);
+});
+
+test('swimmer dashboard fixes expose compact analyses, thumbnail recovery and restricted playback', () => {
+  const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
+  const index = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+  assert.match(client, /accountName.*insertAdjacentElement/s);
+  assert.match(client, /accountHeading\.textContent = 'Mit videoarkiv'/);
+  assert.match(client, /Mine nye analyser/);
+  assert.match(client, /Tidligere analyser/);
+  assert.match(client, /Åbn analyse/);
+  assert.match(client, /fuldt annoteret stilbillede|Fuldt annoteret stilbillede/);
+  assert.match(client, /analysis-card-grid/);
+  assert.match(client, /generateAndSaveThumbnail/);
+  assert.match(client, /loadeddata/);
+  assert.match(client, /probe\.videoWidth/);
+  assert.match(client, /Opdater miniature/);
+  assert.match(client, /video\.src = '\/api\/videos\/'/);
+  assert.match(client, /video\.onerror/);
+  assert.match(client, /swimmer-player-only/);
+  assert.match(index, /max-width:320px/);
+  assert.doesNotMatch(index, /Mit arbejdsområde/);
 });
 
 test('comparison UI preserves independent image adjustments and displays feedback and measurements', () => {

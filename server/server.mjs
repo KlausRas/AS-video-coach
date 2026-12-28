@@ -276,6 +276,7 @@ function publicVideo(v) {
 function publicAnalysis(a) {
   const video = db.videos.find(v => v.id === a.videoId);
   const swimmer = db.users.find(u => u.id === a.swimmerId);
+  const trainer = db.users.find(u => u.id === a.trainerId);
   const metrics = a.metrics && typeof a.metrics === 'object' ? {
     cycles: Number.isFinite(a.metrics.cycles) ? a.metrics.cycles : null,
     seconds: Number.isFinite(a.metrics.seconds) ? a.metrics.seconds : null,
@@ -297,6 +298,7 @@ function publicAnalysis(a) {
     videoTitle: video?.title || null,
     swimmerRef: swimmer?.ref,
     swimmerName: swimmer?.name || null,
+    trainerName: trainer?.name || null,
     comment: a.comment,
     worksWell: a.worksWell || '',
     improve: a.improve || '',
