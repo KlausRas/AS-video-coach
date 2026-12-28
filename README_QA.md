@@ -17,6 +17,14 @@
 
 Alle testprocesser bruger en ny midlertidig mappe via `AS_DATA_DIR`. `server/private-data/` og `beta-test-data` bruges ikke.
 
+## Automatisk Pull Request-QA
+
+Pull Requests mod `develop-v0.9.13` starter den samlede `npm run qa`-pakke ved oprettelse, nye commits, genåbning og klar til review. Pakken kører Node.js-, API-, sikkerheds- og regressionstests samt Playwright Chromium og WebKit. Workflowet tester og rapporterer PR'ens aktuelle head-commit. Resultatet vises i en opdateret PR-kommentar og workflowets joboversigt; rapport, logs, screenshots og traces uploades som artifact. Fejlede eller ikke-gennemførte tests giver en fejlet kontrol.
+
+Workflowet vedligeholdes på `develop-v0.9.13`. Standardgrenen `main` beholder workflowet **SWIM QA – Manuel test**, som fortsat kan startes fra GitHub Actions. Der kræves ingen ændring af standardgrenen for at aktivere PR-triggeren.
+
+For at kræve QA før merge skal en repository-administrator konfigurere branch protection eller et ruleset for `develop-v0.9.13` med statuskontrollen **Automated QA and regression suite** fra workflowet **SWIM QA** som required check. Vælg kontrollen fra en vellykket kørsel af dette workflow, så en forældet check med et forkert navn ikke blokerer merges.
+
 ## Individuelle checks
 
 ```bash
