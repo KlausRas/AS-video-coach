@@ -98,7 +98,7 @@ test('existing analysis features remain wired', () => {
 
 test('approved trainer has five-step workflow and one active step', () => {
   assert.match(html, /id="trainerProgress"/);
-  for (const label of ['Vælg svømmer', 'Vælg video', 'Analysér', 'Gem', 'Historik']) {
+  for (const label of ['Vælg svømmer', 'Vælg video', 'Analysér', 'Sammenlign', 'Gem analyse']) {
     assert.ok(html.includes(label));
   }
   assert.match(client, /function showTrainerStep/);
@@ -139,4 +139,30 @@ test('swimmers and pending trainers cannot enter trainer workflow', () => {
   assert.match(client, /me\.role !== 'trainer' \|\| !me\.approved/);
   assert.match(client, /me\.role === 'swimmer'/);
   assert.match(client, /me\.role === 'trainer' && !me\.approved/);
+});
+
+test('JavaScript is wrapped in script elements and playback is wired safely', () => {
+  assert.match(html, /<script>\s*window\.addEventListener\('DOMContentLoaded'/);
+  assert.match(html, /vid\.addEventListener\('click'/);
+  assert.match(html, /vid\.play\(\)\.catch/);
+  assert.match(html, /scrub\.addEventListener\('input'/);
+});
+
+test('multi-frame, overall comment and comparison data are persisted', () => {
+  assert.match(html, /Tilføj stilbillede til analyse/);
+  assert.match(html, /Samlet trænerkommentar/);
+  assert.match(client, /Tilføj sammenligning til analyse/);
+  assert.match(client, /window\.asCurrentComparisons/);
+  assert.match(server, /overallComment/);
+  assert.match(server, /a\.frames =/);
+  assert.match(server, /a\.comparisons =/);
+  assert.match(server, /Idempotency-Key|idempotencyKey/);
+});
+
+test('camera recording uses MediaRecorder and falls back clearly', () => {
+  assert.match(html, /id="cameraPreview"/);
+  assert.match(client, /navigator\.mediaDevices\?\.getUserMedia/);
+  assert.match(client, /new MediaRecorder/);
+  assert.match(client, /cameraRecordedFile/);
+  assert.match(client, /understøttes ikke/);
 });

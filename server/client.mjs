@@ -12,6 +12,10 @@ if (location.pathname === '/app') {
   let loadedUrl = null;
   let activeSwimmerRef = null;
   let trainerWorkflowStep = 1;
+  let cameraStream = null;
+  let cameraRecorder = null;
+  let cameraChunks = [];
+  let cameraRecordedFile = null;
   const completedTrainerSteps = new Set();
 
   window.asSelectedVideoId = () => videoId;
@@ -106,7 +110,10 @@ if (location.pathname === '/app') {
       ['Forbedringsområder', analysis?.improve || 'Ikke angivet'],
       ['Fokus', analysis?.nextFocus || 'Ikke angivet'],
       ['Målinger', analysis?.metrics ? JSON.stringify(analysis.metrics) : 'Ingen målinger'],
-      ['Markeringer', String(analysis?.markCount || 0)]
+      ['Markeringer', String(analysis?.markCount || 0)],
+      ['Stilbilleder', String(analysis?.frames?.length || (analysis ? 1 : 0))],
+      ['Sammenligninger', String(analysis?.comparisons?.length || 0)],
+      ['Samlet trænerkommentar', analysis?.overallComment || 'Ingen samlet kommentar']
     ];
     const dl = document.createElement('dl');
     for (const [label, value] of fields) {
@@ -143,12 +150,13 @@ if (location.pathname === '/app') {
       $('measureSection').hidden = false;
     }
     if (step === 4) {
-      $('saveStep').hidden = false;
-      renderSaveSummary();
+      $('accountPanel').hidden = false;
+      if ($('analysisCompare')) $('analysisCompare').hidden = false;
+      ensureComparisonUI?.();
     }
     if (step === 5) {
-      if ($('trainerArchiveSection')) $('trainerArchiveSection').hidden = false;
-      if ($('analysisCompare')) $('analysisCompare').hidden = false;
+      $('saveStep').hidden = false;
+      renderSaveSummary();
     }
 
     if (activeSwimmerRef) {
@@ -388,8 +396,24 @@ if (location.pathname === '/app') {
       const detail = createElement('article', undefined, 'analysis-detail');
       detail.append(createElement('h3', analysis.videoTitle || 'Analyse'));
       detail.append(createElement('p', `Analysetdato: ${formatDate(analysis.createdAt)} · Træner: ${analysis.trainerName || 'Ukendt træner'} · Status: ${analysis.status || 'Ny'}`));
+      if (analysis.overallComment) detail.append(createElement('p', `Samlet trænerkommentar: ${analysis.overallComment}`));
 
-      if (analysis.hasImage) {
+      if (Array.isArray(analysis.frames)) {
+        for (let index = 0; index < analysis.frames.length; index++) {
+          const frame = analysis.frames[index];
+          detail.append(createElement('h4', `Stilbillede ${index + 1}${frame.time !== null ? ` · ${Number(frame.time).toFixed(2)} s` : ''}`));
+          if (frame.hasImage) {
+            const image = document.createElement('img');
+            image.src = '/api/analyses/' + encodeURIComponent(analysis.ref) + '/frames/' + (index + 1);
+            image.alt = `Stilbillede ${index + 1}`;
+            detail.append(image);
+          }
+          if (frame.comment) detail.append(createElement('p', `Individuel kommentar: ${frame.comment}`));
+          if (frame.measurements) detail.append(createElement('p', `Målinger: ${JSON.stringify(frame.measurements)}`));
+        }
+      }
+
+      if (analysis.hasImage && (!Array.isArray(analysis.frames) || analysis.frames.length === 0)) {
         const image = document.createElement('img');
         image.src = '/api/analyses/' + encodeURIComponent(analysis.ref) + '/image';
         image.alt = 'Fuldt annoteret stilbillede';
@@ -408,18 +432,21 @@ if (location.pathname === '/app') {
       if (analysis.measurements) {
         detail.append(createElement('p', `Målinger: ${JSON.stringify(analysis.measurements, null, 2)}`));
       }
+      if (Array.isArray(analysis.comparisons)) {
+        for (const comparison of analysis.comparisons) {
+          detail.append(createElement('h4', 'Sammenligning'));
+          if (comparison.comment) detail.append(createElement('p', comparison.comment));
+          if (comparison.previousAnalysisRef || comparison.afterAnalysisRef) {
+            detail.append(createElement('p',
+              `Tidligere analyse: ${comparison.previousAnalysisRef || 'Ikke angivet'} · EFTER-analyse: ${comparison.afterAnalysisRef || 'Ikke angivet'}`
+            ));
+          }
+        }
+      }
       const back = createElement('button', 'Tilbage til analyser');
       back.type = 'button';
       back.addEventListener('click', renderSaved);
-      const videoLink = createElement('button', 'Åbn tilhørende video');
-      videoLink.type = 'button';
-      videoLink.addEventListener('click', () => {
-        $('archive').value = analysis.videoRef;
-        window.asPendingRotationRules = analysis.rotationRules || [];
-        window.asPendingManualRotation = analysis.manualRotation || 0;
-        $('archive').dispatchEvent(new Event('change'));
-      });
-      detail.append(back, videoLink);
+      detail.append(back);
       host.append(detail);
     };
 
@@ -526,6 +553,51 @@ if (location.pathname === '/app') {
     overlayButton.id = 'compareOverlay';
     mode.append(sideButton, overlayButton);
     panel.append(mode);
+
+    const comparisonCommentLabel = createElement('label', 'Kommentar til sammenligningen');
+    const comparisonComment = document.createElement('textarea');
+    comparisonComment.id = 'comparisonComment';
+    comparisonComment.rows = 3;
+    comparisonComment.maxLength = 2000;
+    comparisonCommentLabel.append(comparisonComment);
+    panel.append(comparisonCommentLabel);
+    const addComparison = createElement('button', 'Tilføj sammenligning til analyse');
+    addComparison.type = 'button';
+    addComparison.addEventListener('click', () => {
+      const beforeRef = beforeSelect.value;
+      const afterRef = afterSelect.value;
+      if (!beforeRef || !afterRef) {
+        say('Vælg en tidligere analyse før og en tidligere analyse efter.');
+        return;
+      }
+      if (beforeRef === afterRef) {
+        say('Den samme analyse kan ikke vælges som både før og efter.');
+        return;
+      }
+      const beforeAnalysis = savedAnalyses.find(item => item.ref === beforeRef);
+      const afterAnalysis = savedAnalyses.find(item => item.ref === afterRef);
+      if (!beforeAnalysis || !afterAnalysis ||
+        beforeAnalysis.swimmerRef !== activeSwimmerRef ||
+        afterAnalysis.swimmerRef !== activeSwimmerRef) {
+        say('Sammenligning må kun bruges mellem analyser for den valgte svømmer.');
+        return;
+      }
+      window.asCurrentComparisons = Array.isArray(window.asCurrentComparisons)
+        ? window.asCurrentComparisons
+        : [];
+      window.asCurrentComparisons.push({
+        previousAnalysisRef: beforeRef,
+        afterAnalysisRef: afterRef,
+        beforeFrameRef: null,
+        afterFrameRef: null,
+        comment: comparisonComment.value.trim(),
+        beforeImage: null,
+        afterImage: null
+      });
+      say('Sammenligningen er tilføjet til den aktuelle analyse.');
+      comparisonComment.value = '';
+    });
+    panel.append(addComparison);
 
     const result = createElement('div');
     result.id = 'compareResult';
@@ -938,7 +1010,7 @@ if (location.pathname === '/app') {
   }
 
   async function uploadVideo(event) {
-    const file = ($('file').files?.[0] || $('fileCamera')?.files?.[0]);
+    const file = ($('file').files?.[0] || cameraRecordedFile || $('fileCamera')?.files?.[0]);
     const swimmerRef = me.role === 'swimmer' || me.role === 'trainer'
       ? (me.role === 'trainer' && me.approved ? $('person').value : me.ref)
       : $('person').value;
@@ -1017,6 +1089,7 @@ if (location.pathname === '/app') {
       $('videoTitle').value = '';
       $('uploadStatus').textContent = 'Videoen er gemt i videoarkivet.';
       uploadSucceeded = true;
+      cameraRecordedFile = null;
       window.asResetAfterSave?.();
       $('archive').value = videoId;
       $('analysisVideo').value = videoId;
@@ -1339,6 +1412,61 @@ if (location.pathname === '/app') {
     $('archive').dispatchEvent(new Event('change'));
   });
 
+  $('cameraStart')?.addEventListener('click', async () => {
+    const preview = $('cameraPreview');
+    const unsupported = $('cameraUnsupported');
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      unsupported.hidden = false;
+      unsupported.textContent = 'Direkte kameraoptagelse understøttes ikke af denne browser. Brug filvælgeren eller alternativerne på enheden.';
+      return;
+    }
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: {facingMode: {ideal: 'environment'}},
+        audio: true
+      });
+      preview.srcObject = cameraStream;
+      preview.hidden = false;
+      await preview.play().catch(() => {});
+      cameraChunks = [];
+      const preferred = ['video/mp4', 'video/webm;codecs=vp8,opus'].find(type => MediaRecorder.isTypeSupported(type));
+      cameraRecorder = preferred
+        ? new MediaRecorder(cameraStream, {mimeType: preferred})
+        : new MediaRecorder(cameraStream);
+      cameraRecorder.addEventListener('dataavailable', event => {
+        if (event.data?.size) cameraChunks.push(event.data);
+      });
+      cameraRecorder.addEventListener('stop', () => {
+        const mime = cameraRecorder.mimeType || 'video/webm';
+        const extension = mime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(cameraChunks, {type: mime});
+        cameraRecordedFile = new File([blob], `Kameraoptagelse-${new Date().toISOString().replace(/[:.]/g, '-')}.${extension}`, {type: mime});
+        preview.srcObject = null;
+        preview.src = URL.createObjectURL(blob);
+        preview.hidden = false;
+        $('videoTitle').value = $('videoTitle').value || 'Kameraoptagelse';
+        $('uploadStatus').textContent = 'Optagelsen er klar. Angiv titel og tryk Upload video.';
+        $('cameraStop').hidden = true;
+        $('cameraStart').hidden = false;
+      }, {once: true});
+      cameraRecorder.start();
+      $('cameraStart').hidden = true;
+      $('cameraStop').hidden = false;
+      unsupported.hidden = true;
+      $('uploadStatus').textContent = 'Optagelse starter nu…';
+    } catch (error) {
+      unsupported.hidden = false;
+      unsupported.textContent = 'Kameraadgang blev ikke givet eller er utilgængelig. Kontrollér browserens tilladelser, eller vælg en videofil i stedet.';
+    }
+  });
+
+  $('cameraStop')?.addEventListener('click', () => {
+    if (cameraRecorder?.state === 'recording') cameraRecorder.stop();
+    cameraStream?.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  });
+  if ($('cameraStart')) $('cameraStart').hidden = false;
+
   $('uploadVideo').addEventListener('click', uploadVideo);
   $('toSaveStep')?.addEventListener('click', () => {
     if (!videoId) {
@@ -1348,6 +1476,11 @@ if (location.pathname === '/app') {
     }
     completedTrainerSteps.add(3);
     showTrainerStep(4);
+  });
+  $('openComparisonStep')?.addEventListener('click', () => showTrainerStep(4));
+  $('skipComparisonStep')?.addEventListener('click', () => {
+    completedTrainerSteps.add(4);
+    showTrainerStep(5);
   });
 
   $('trainerProgress')?.addEventListener('click', event => {
