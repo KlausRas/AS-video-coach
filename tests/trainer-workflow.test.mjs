@@ -120,6 +120,37 @@ test('history step can open comparison for selected swimmer', () => {
   assert.match(client, /a\.swimmerRef === selected/);
 });
 
+test('legacy comparison markup cannot shadow the server comparison module', () => {
+  assert.match(html, /id="legacyAnalysisCompare"/);
+  assert.match(client, /panel\.id = 'trainerAnalysisCompare'/);
+  assert.match(client, /panel\.refreshComparisonOptions = refreshOptions/);
+  assert.match(client, /ensureComparisonUI\(\);\s*comparison\.refreshComparisonOptions\(\)/);
+  assert.match(client, /'trainerAnalysisCompare',\s*'legacyAnalysisCompare'/);
+  assert.match(client, /Fortsæt til gem analyse/);
+  assert.match(client, /completedTrainerSteps\.add\(4\);\s*showTrainerStep\(5\)/);
+});
+
+test('trainer workflow restores only authorized swimmer and video selections', () => {
+  assert.match(client, /localStorage\.setItem\(trainerWorkflowStorageKey\(\)/);
+  assert.match(client, /localStorage\.getItem\(trainerWorkflowStorageKey\(\)/);
+  assert.match(client, /swimmers\.find\(item => item\.ref === workflowState\.swimmerRef\)/);
+  assert.match(client, /archiveVideos\.find\(video =>\s*video\.ref === workflowState\.videoRef\s*&& video\.swimmerRef === activeSwimmerRef/);
+  assert.match(client, /if \(selectedVideo && activeSwimmerRef\)/);
+  assert.match(client, /await openArchiveVideo\(false\);\s*showTrainerStep\(workflowState\.step, false\)/);
+  assert.match(client, /renderArchive\(\);\s*renderSaved\(\)/);
+});
+
+test('existing video selection opens the player and enters analysis step', () => {
+  assert.match(client, /\$\('openAnalysisVideo'\)\?\.addEventListener\('click'/);
+  assert.match(client, /\$\('archive'\)\.dispatchEvent\(new Event\('change'\)\)/);
+  assert.match(client, /video\.src = '\/api\/videos\/' \+ encodeURIComponent\(id\) \+ '\/file'/);
+  assert.match(client, /showTrainerStep\(3, pushHistory\)/);
+  assert.match(client, /localStorage.*videoRef|videoRef: videoId/);
+  assert.match(html, /id="playPause"/);
+  assert.match(html, /id="videoScrub"/);
+  assert.match(html, /data-speed="0\.25"/);
+});
+
 test('step navigation preserves unsaved work and browser history', () => {
   assert.match(client, /beforeunload/);
   assert.match(client, /pushState/);
