@@ -19,7 +19,7 @@ Se [MAC_SETUP.md](MAC_SETUP.md). Kort fortalt:
 |---|---|---|---|
 | Lokal Node.js-testserver | Ja | Lokal `AS_DATA_DIR` | Kontrolleret beta-test |
 | GitHub Pages | Nej | Ingen | Kun statisk demovisning uden login/lagring |
-| Fremtidig hostet betaversion | Skal etableres særskilt | Sikret hostet lager | Ikke etableret i denne udgivelse |
+| Render Free | Ja | Flygtig lokal fillagring | Kun fiktive testdata; aldrig rigtige svømmere eller private videoer |
 
 **GitHub Pages kan ikke køre den eksisterende Node.js-backend.** En Pages-side kan derfor ikke levere login, adgangskontrol, video-upload eller permanent lagring.
 
@@ -53,7 +53,8 @@ Se [TRÆNER_GUIDE.md](TRÆNER_GUIDE.md), [SVØMMER_GUIDE.md](SVØMMER_GUIDE.md) 
 Denne udgave må kun bruges til fiktive testdata. Lokalt lager gemmes i `server/private-data/` eller den mappe, der angives via `AS_DATA_DIR`.
 
 Kritiske begrænsninger:
-- Ingen produktionshosting eller HTTPS.
+- Ingen produktionsgodkendt hosting eller datalagring. Render Free kan bruges til teknisk afprøvning, men den lokale fillagring er ikke permanent, og data kan gå tabt ved genstart eller redeploy.
+- Render Free-miljøet må kun indeholde fiktive testprofiler og syntetiske eller frie testvideoer. Brug aldrig rigtige svømmere eller private videoer.
 - Ingen sikker backup-/gendannelsesdrift.
 - Ingen antivirus-/malwareanalyse af uploads.
 - Ingen revisionslog eller MFA.
