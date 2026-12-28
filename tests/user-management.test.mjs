@@ -208,6 +208,15 @@ test('swimmer can upload and reopen only own video', async () => {
   assert.equal(list.response.status, 200);
   assert.ok(list.data.videos.every(v => v.swimmerRef === globalThis.swimmerRef));
 
+  const otherSwimmerRef = JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8'))
+    .users.find(user => user.id === existingId).ref;
+  const forbiddenUpload = await request('/api/videos?swimmerRef=' + encodeURIComponent(otherSwimmerRef), {
+    method: 'POST',
+    headers: {'Content-Type': 'video/mp4', Cookie: cookie, 'X-CSRF-Token': csrf},
+    body: mp4
+  });
+  assert.equal(forbiddenUpload.response.status, 403);
+
   const file = await request('/api/videos/' + globalThis.ownVideoRef + '/file', {headers: {Cookie: cookie}});
   assert.equal(file.response.status, 200);
 
@@ -462,6 +471,16 @@ test('swimmer cannot open or archive another swimmer analysis', async () => {
   const legacy = db.analyses.find(a => a.id === existingAnalysisId);
   assert.ok(legacy);
 
+  const create = await request('/api/analyses', csrfOptions('POST', {
+    videoRef: globalThis.ownVideoRef,
+    comment: 'Må ikke ændres af svømmeren'
+  }, globalThis.swimmerCookie));
+  assert.equal(create.response.status, 403);
+
+  const list = await request('/api/analyses', {headers: {Cookie: globalThis.swimmerCookie}});
+  assert.ok(list.data.analyses.every(analysis => analysis.swimmerRef === globalThis.swimmerRef));
+  assert.equal(list.data.analyses.some(analysis => analysis.ref === legacy.ref), false);
+
   const open = await request('/api/analyses/' + encodeURIComponent(legacy.ref) + '/open',
     csrfOptions('POST', null, globalThis.swimmerCookie));
   assert.equal(open.response.status, 403);
@@ -649,7 +668,7 @@ test('swimmer dashboard fixes expose compact analyses, thumbnail recovery and re
   const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
   const index = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
   assert.match(client, /accountName.*insertAdjacentElement/s);
-  assert.match(client, /accountHeading\.textContent = 'Mit videoarkiv'/);
+  assert.match(client, /accountHeading\.textContent = 'Mine videoer'/);
   assert.match(client, /Mine nye analyser/);
   assert.match(client, /Tidligere analyser/);
   assert.match(client, /Åbn analyse/);
@@ -662,8 +681,26 @@ test('swimmer dashboard fixes expose compact analyses, thumbnail recovery and re
   assert.match(client, /video\.src = '\/api\/videos\/'/);
   assert.match(client, /video\.onerror/);
   assert.match(client, /swimmer-player-only/);
+  assert.match(client, /swimmer-player-only #videoSection \.swim-rail\{display:none!important\}/);
   assert.match(index, /max-width:320px/);
   assert.doesNotMatch(index, /Mit arbejdsområde/);
+});
+
+test('approved swimmers receive four separate personal sections and read-only profile details', () => {
+  const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
+  const server = fs.readFileSync(path.join(process.cwd(), 'server/server.mjs'), 'utf8');
+  for (const label of ['Upload video', 'Mine analyser', 'Mine videoer', 'Min profil']) {
+    assert.ok(client.includes(`['${label}'`), `navigation includes ${label}`);
+  }
+  assert.match(client, /function createSwimmerDashboard/);
+  assert.match(client, /section\.panel\.hidden = section\.panel !== panel/);
+  assert.match(client, /me\.role === 'trainer' && video\.ownerRef === me\.ref/);
+  assert.match(client, /Kontostatus/);
+  assert.match(client, /profile\.append\(details, logout\)/);
+  assert.match(client, /Afspil video/);
+  assert.match(client, /Analyse tilgængelig/);
+  assert.match(server, /if \(u\.role === 'swimmer'\) return u\.approved && analysis\.swimmerId === u\.id/);
+  assert.match(server, /if \(u\.role === 'swimmer'\) return u\.approved && video\.swimmerId === u\.id/);
 });
 
 test('comparison UI preserves independent image adjustments and displays feedback and measurements', () => {
@@ -765,6 +802,35 @@ test('API errors intended for users are translated or never expose technical int
   });
   assert.equal(malformed.response.status, 400);
   assert.doesNotMatch(malformed.data.error, /\bSyntaxError\b|Unexpected|token\b/i);
+});
+
+test('swimmer video list includes analyzed and unanalyzed videos while keeping ownership', async () => {
+  const videos = await request('/api/videos', {headers: {Cookie: globalThis.swimmerCookie}});
+  const analyses = await request('/api/analyses', {headers: {Cookie: globalThis.swimmerCookie}});
+  assert.equal(videos.response.status, 200);
+  assert.equal(analyses.response.status, 200);
+  assert.ok(videos.data.videos.length > 1);
+  assert.ok(videos.data.videos.every(video => video.swimmerRef === globalThis.swimmerRef));
+  const analyzedRefs = new Set(analyses.data.analyses.map(analysis => analysis.videoRef));
+  assert.ok(videos.data.videos.some(video => analyzedRefs.has(video.ref)));
+  assert.ok(videos.data.videos.some(video => !analyzedRefs.has(video.ref)));
+});
+
+test('profile API returns the swimmer identity and logout invalidates the session', async () => {
+  const cookie = globalThis.swimmerCookie;
+  const profile = await request('/api/me', {headers: {Cookie: cookie}});
+  assert.equal(profile.response.status, 200);
+  assert.equal(profile.data.user.name, 'Emma N.');
+  assert.equal(profile.data.user.team, 'AS1');
+  assert.equal(profile.data.user.role, 'swimmer');
+  assert.equal(profile.data.user.approved, true);
+  assert.equal(profile.data.user.id, undefined);
+
+  const logout = await request('/api/logout', csrfOptions('POST', null, cookie));
+  assert.equal(logout.response.status, 200);
+  assert.equal(logout.data.ok, true);
+  const afterLogout = await request('/api/me', {headers: {Cookie: cookie}});
+  assert.equal(afterLogout.response.status, 401);
 });
 
 test.after(async () => {
