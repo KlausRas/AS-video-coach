@@ -87,6 +87,11 @@ test('isolated API security: swimmers and pending trainers are restricted', asyn
   });
   assert.equal(manipulated.response.status, 403);
 
+  const manipulatedProgress = await request('/api/swimmers/' + encodeURIComponent(swimmerB.data.profile.ref) + '/progress', {
+    headers: {Cookie: cookieA}
+  });
+  assert.equal(manipulatedProgress.response.status, 403);
+
   const bootstrap = await request('/api/bootstrap/approve-first-trainer/' + trainer.data.profile.ref, {
     method: 'POST',
     headers: {'x-bootstrap-token': 'fiktiv-qa-bootstrap-token'}

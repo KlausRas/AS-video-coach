@@ -47,3 +47,20 @@ test('regression: individual frame comments are retained', () => {
   assert.match(server, /a\.frames =/);
   assert.match(html, /Teknisk kommentar|Teknisk feedback/);
 });
+
+test('regression: swimmer progress dashboard and five-button navigation are present', () => {
+  assert.match(client, /Min udvikling/);
+  assert.match(client, /progressStrokeRate/);
+  assert.match(client, /progressStrokeLength/);
+  assert.match(client, /progressSpeed/);
+  assert.match(client, /progressPeriod/);
+  assert.match(client, /progress-compare-row/);
+  assert.match(client, /Se udvikling/);
+  assert.match(client, /repeat\(5,minmax/);
+});
+
+test('regression: progress API is scoped to the selected swimmer', () => {
+  assert.match(server, /\/api\/swimmers\//);
+  assert.match(server, /progress/);
+  assert.match(server, /canSee\(u, swimmer\.id\)/);
+});
