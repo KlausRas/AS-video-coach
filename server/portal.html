@@ -66,10 +66,15 @@
   const $=id=>document.getElementById(id);
   const out=value=>$('output').textContent=typeof value==='string'?value:JSON.stringify(value,null,2);
   async function call(route,method='GET',payload){
+    const match=/(?:^|;\s*)as_csrf=([^;]+)/.exec(document.cookie);
+    const csrf=match?decodeURIComponent(match[1]):'';
     const response=await fetch(route,{
       method,
       credentials:'same-origin',
-      headers:payload?{'Content-Type':'application/json'}:{},
+      headers:{
+        ...(payload?{'Content-Type':'application/json'}:{}),
+        ...(['GET','HEAD','OPTIONS'].includes(method)||!csrf?{}:{'X-CSRF-Token':csrf})
+      },
       body:payload?JSON.stringify(payload):undefined
     });
     const data=await response.json().catch(()=>({}));

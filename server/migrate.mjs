@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {randomBytes, scryptSync, timingSafeEqual} from 'node:crypto';
+import {randomBytes, scryptSync, timingSafeEqual, createHash} from 'node:crypto';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const data = path.resolve(process.env.AS_DATA_DIR || path.join(root, 'private-data'));
@@ -43,6 +43,12 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const backup = dbPath + `.backup-${stamp}.json`;
 fs.copyFileSync(dbPath, backup, fs.constants.COPYFILE_EXCL);
 fs.chmodSync(backup, 0o600);
+const sourceSha = createHash('sha256').update(fs.readFileSync(dbPath)).digest('hex');
+const backupSha = createHash('sha256').update(fs.readFileSync(backup)).digest('hex');
+if (sourceSha !== backupSha) {
+  fs.unlinkSync(backup);
+  throw new Error('Backup verification failed');
+}
 
 const newSalt = randomBytes(16).toString('hex');
 target.username = username.toLowerCase();

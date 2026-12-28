@@ -18,9 +18,18 @@ if (location.pathname === '/app') {
   };
 
   async function api(route, options = {}) {
+    const csrfMatch = /(?:^|;\s*)as_csrf=([^;]+)/.exec(document.cookie);
+    const csrf = csrfMatch ? decodeURIComponent(csrfMatch[1]) : '';
+    const method = String(options.method || 'GET').toUpperCase();
+    const headers = new Headers(options.headers || {});
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrf) {
+      headers.set('X-CSRF-Token', csrf);
+    }
     const response = await fetch(route, {
       credentials: 'same-origin',
-      ...options
+      ...options,
+      method,
+      headers
     });
 
     const data = await response.json().catch(() => ({}));
@@ -277,7 +286,7 @@ if (location.pathname === '/app') {
 
       card.append(date, comment);
 
-      if (analysis.imageFilename) {
+      if (analysis.hasImage) {
         const image = document.createElement('img');
 
         image.src = '/api/analyses/' +
@@ -503,6 +512,14 @@ if (location.pathname === '/app') {
       searchLabel.hidden = true;
 
       renderSwimmers();
+    } else if (me.role === 'trainer' && !me.approved) {
+      swimmers = [{...me, name: me.name + ' (egen arbejdsprofil)', role: 'trainer'}];
+
+      $('teamFilter').closest('label').hidden = true;
+      $('refreshProfiles').hidden = true;
+      searchLabel.hidden = true;
+
+      renderSwimmers();
     } else {
       const teams = (await api('/api/teams')).teams;
 
@@ -550,8 +567,6 @@ if (location.pathname === '/app') {
   $('archive').addEventListener('change', openArchiveVideo);
 
   $('file').addEventListener('change', uploadVideo);
-
-  $('save').addEventListener('click', saveAnalysis);
 
   window.addEventListener('pagehide', () => {
     if (loadedUrl) URL.revokeObjectURL(loadedUrl);

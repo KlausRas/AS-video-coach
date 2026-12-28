@@ -1,6 +1,15 @@
 // v0.9.4 integration: load alongside the existing server/client.mjs
 // This module handles the finalize event. Existing client.mjs must expose selected video via window.asSelectedVideoId.
-const api=async(route,opts)=>{const r=await fetch(route,{credentials:'same-origin',...opts});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Serverfejl');return j};
+const api=async(route,opts={})=>{
+ const match=/(?:^|;\s*)as_csrf=([^;]+)/.exec(document.cookie);
+ const csrf=match?decodeURIComponent(match[1]):'';
+ const headers=new Headers(opts.headers||{});
+ if(opts.method&&opts.method.toUpperCase()!=='GET'&&csrf)headers.set('X-CSRF-Token',csrf);
+ const r=await fetch(route,{credentials:'same-origin',...opts,headers});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(j.error||'Serverfejl');
+ return j
+};
 window.addEventListener('swim:save-final',async event=>{
  const {analysis,resolve,reject}=event.detail;
  try{

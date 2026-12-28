@@ -1,0 +1,33 @@
+name: Node.js quality checks
+
+on:
+  pull_request:
+    branches:
+      - develop-v0.9.9
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    name: Syntax and user management tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check JavaScript syntax
+        run: |
+          set -eu
+          node --check server/server.mjs
+          node --check server/client.mjs
+          node --check server/finalize.mjs
+          node --check server/migrate.mjs
+
+      - name: Run isolated user management tests
+        run: node --test tests/user-management.test.mjs
