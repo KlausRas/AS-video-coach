@@ -10,6 +10,7 @@ if (location.pathname === '/app') {
   let archiveVideos = [];
   let savedAnalyses = [];
   let loadedUrl = null;
+  let activeSwimmerRef = null;
 
   window.asSelectedVideoId = () => videoId;
 
@@ -65,34 +66,11 @@ if (location.pathname === '/app') {
     return element;
   }
 
-  // Searchable swimmer overview.
-
-  const searchLabel = createElement('label', 'Søg efter svømmer');
-  const searchInput = document.createElement('input');
-
-  searchInput.type = 'search';
-  searchInput.id = 'swimmerSearch';
-  searchInput.placeholder = 'Søg på navn eller hold';
-  searchInput.autocomplete = 'off';
-
-  searchLabel.append(searchInput);
-
   const personSelect = $('person');
-
-  personSelect.closest('label').before(searchLabel);
-
-  const swimmerSummary = createElement('p', '', 'note');
-  searchLabel.after(swimmerSummary);
 
   function renderSwimmers() {
     const previous = personSelect.value;
-    const query = searchInput.value.trim().toLocaleLowerCase('da-DK');
-
     const matches = swimmers
-      .filter(swimmer => {
-        const text = `${swimmer.name} ${swimmer.team || ''}`;
-        return text.toLocaleLowerCase('da-DK').includes(query);
-      })
       .sort((a, b) =>
         a.name.localeCompare(b.name, 'da-DK')
       );
@@ -112,12 +90,7 @@ if (location.pathname === '/app') {
       personSelect.value = previous;
     }
 
-    swimmerSummary.textContent =
-      `${matches.length} svømmer(e) i oversigten`;
-
-    if (!matches.length) {
-      say('Ingen svømmere matcher søgningen.');
-    }
+    if (!matches.length) say('Ingen svømmere på det valgte hold.');
   }
 
   // Professional video archive.
@@ -130,22 +103,14 @@ if (location.pathname === '/app') {
   videoSort.id = 'videoSort';
   [
     ['newest', 'Nyeste videoer først'],
-    ['oldest', 'Ældste videoer først'],
-    ['title', 'Alfabetisk efter titel'],
-    ['name', 'Svømmernavn A-Å']
+    ['oldest', 'Ældste videoer først']
   ].forEach(([value, label]) => {
     videoSort.add(new Option(label, value));
   });
   const videoSortLabel = createElement('label', 'Sortér videoarkiv');
   videoSortLabel.append(videoSort);
 
-  const videoSearch = document.createElement('input');
-  videoSearch.type = 'search';
-  videoSearch.placeholder = 'Titel eller svømmer';
-  const videoSearchLabel = createElement('label', 'Søg i videoarkiv');
-  videoSearchLabel.append(videoSearch);
-
-  archiveControls.append(videoSearchLabel, videoSortLabel);
+  archiveControls.append(videoSortLabel);
 
   const archiveSummary = createElement('p', '', 'note');
   archiveControls.after(archiveSummary);
@@ -157,31 +122,14 @@ if (location.pathname === '/app') {
 
   function renderArchive() {
     const selected = $('archive').value;
-    const query = videoSearch.value.trim().toLocaleLowerCase('da-DK');
-    const team = $('teamFilter').value;
-    const selectedPerson = $('person').value;
+    const selectedPerson = activeSwimmerRef || (me?.role === 'swimmer' ? me.ref : '');
 
     const visible = archiveVideos
       .filter(video => {
-        const swimmer = swimmers.find(
-          item => item.ref === video.swimmerRef
-        );
-        if (team && video.team !== team) return false;
         if (selectedPerson && video.swimmerRef !== selectedPerson) return false;
-        const name = swimmerName(video.swimmerRef);
-        const title = String(video.title || '').toLocaleLowerCase('da-DK');
-        return name.toLocaleLowerCase('da-DK').includes(query)
-          || title.includes(query);
+        return Boolean(selectedPerson);
       })
       .sort((a, b) => {
-        if (videoSort.value === 'name') {
-          return swimmerName(a.swimmerRef).localeCompare(
-            swimmerName(b.swimmerRef), 'da-DK'
-          );
-        }
-        if (videoSort.value === 'title') {
-          return String(a.title || '').localeCompare(String(b.title || ''), 'da-DK');
-        }
         const direction = videoSort.value === 'oldest' ? 1 : -1;
         return direction * (
           new Date(a.createdAt).getTime()
@@ -211,9 +159,6 @@ if (location.pathname === '/app') {
     if (visible.some(video => video.ref === selected)) {
       $('archive').value = selected;
     }
-
-    archiveSummary.textContent =
-      `${visible.length} video(er) i arkivet`;
 
     const cards = $('videoCards');
     cards.replaceChildren();
@@ -373,6 +318,7 @@ if (location.pathname === '/app') {
       videoLink.addEventListener('click', () => {
         $('archive').value = analysis.videoRef;
         window.asPendingRotationRules = analysis.rotationRules || [];
+        window.asPendingManualRotation = analysis.manualRotation || 0;
         $('archive').dispatchEvent(new Event('change'));
       });
       detail.append(back, videoLink);
@@ -755,6 +701,12 @@ if (location.pathname === '/app') {
   async function openArchiveVideo() {
     const id = $('archive').value;
     if (!id) return;
+    if (videoId && videoId !== id &&
+      (window.asLatestAnalysis?.() || window.asHasUnsavedWork?.()) &&
+      !confirm('Der er analysearbejde, der ikke er gemt. Åbn den nye video alligevel?')) return;
+    if (videoId && videoId !== id) {
+      window.asResetAfterSave?.();
+    }
     try {
       const video = $('video');
       video.pause();
@@ -772,10 +724,12 @@ if (location.pathname === '/app') {
       $('sound').setAttribute('aria-pressed', 'false');
 
       window.asRestoreRotation?.(
-        window.asPendingRotationRules || []
+        window.asPendingRotationRules || [],
+        window.asPendingManualRotation || 0
       );
 
       window.asPendingRotationRules = null;
+      window.asPendingManualRotation = null;
 
       videoId = id;
 
@@ -794,6 +748,12 @@ if (location.pathname === '/app') {
 
       if (me.role === 'swimmer' || (me.role === 'trainer' && !me.approved)) {
         document.body.classList.add('swimmer-player-only');
+      }
+      if (me.role === 'trainer' && me.approved) {
+        $('videoChoiceSection').hidden = false;
+        $('videoSection').hidden = false;
+        $('drawSection').hidden = false;
+        $('measureSection').hidden = false;
       }
       say(me.role === 'trainer' && me.approved
         ? 'Video klar til analyse.'
@@ -882,6 +842,9 @@ if (location.pathname === '/app') {
       $('uploadStatus').textContent = 'Vælg eller optag en video først.';
       return;
     }
+    if (videoId &&
+      (window.asLatestAnalysis?.() || window.asHasUnsavedWork?.()) &&
+      !confirm('Der er analysearbejde, der ikke er gemt. Upload en ny video alligevel?')) return;
     if (me.role === 'trainer' && me.approved && !swimmerRef) {
       $('uploadStatus').textContent = 'Vælg først en svømmer.';
       return;
@@ -949,6 +912,10 @@ if (location.pathname === '/app') {
       $('videoTitle').value = '';
       $('uploadStatus').textContent = 'Videoen er gemt i videoarkivet.';
       uploadSucceeded = true;
+      window.asResetAfterSave?.();
+      $('archive').value = videoId;
+      $('analysisVideo').value = videoId;
+      await openArchiveVideo();
     } catch (error) {
       $('uploadStatus').textContent = 'Uploadfejl: ' + error.message + ' Fil og titel er bevaret. Prøv igen.';
     } finally {
@@ -993,6 +960,7 @@ if (location.pathname === '/app') {
         improve: analysis.improve || '',
         nextFocus: analysis.nextFocus || '',
         rotationRules: analysis.rotationRules || [],
+        manualRotation: analysis.manualRotation || 0,
         measurements: analysis.metrics || null,
         strokes: analysis.strokes || [],
         events: analysis.events || [],
@@ -1055,7 +1023,6 @@ if (location.pathname === '/app') {
       document.querySelector('#history')?.closest('section')?.setAttribute('hidden', '');
       $('teamFilter').closest('label').hidden = true;
       if ($('refreshProfiles')) $('refreshProfiles').hidden = true;
-      if (searchLabel) searchLabel.hidden = true;
       document.body.classList.add('swimmer-player-only');
       $('accountName').insertAdjacentElement('afterend', $('uploadSection'));
       renderSwimmers();
@@ -1074,13 +1041,12 @@ if (location.pathname === '/app') {
       document.querySelector('#history')?.closest('section')?.setAttribute('hidden', '');
       $('teamFilter').closest('label').hidden = true;
       if ($('refreshProfiles')) $('refreshProfiles').hidden = true;
-      if (searchLabel) searchLabel.hidden = true;
       document.body.classList.add('swimmer-player-only');
       $('accountName').insertAdjacentElement('afterend', $('uploadSection'));
       renderSwimmers();
     } else {
       heading.textContent = 'Trænerens arbejdsområde';
-      accountHeading.textContent = 'Godkendt træner – vælg svømmer';
+      accountHeading.textContent = 'Vælg svømmer';
       $('person').replaceChildren(new Option('Vælg svømmer', ''));
       const teams = (await api('/api/teams')).teams;
       for (const team of teams) {
@@ -1109,18 +1075,51 @@ if (location.pathname === '/app') {
       if (summary) summary.after(cards);
       else controls.after(cards);
     }
+    if (me.role === 'trainer' && me.approved) {
+      const main = document.querySelector('main');
+      const account = $('accountPanel');
+      const choice = $('videoChoiceSection');
+      const upload = $('uploadSection');
+      const video = $('videoSection');
+      const draw = $('drawSection');
+      const measure = $('measureSection');
+      account.after(choice);
+      choice.after(upload);
+      upload.after(video);
+      video.after(draw);
+      draw.after(measure);
+
+      const archive = createElement('section', undefined, 'card wide');
+      archive.id = 'trainerArchiveSection';
+      archive.append(createElement('h2', 'Videoarkiv og tidligere analyser'));
+      const controls = $('archiveControls');
+      const cards = $('videoCards');
+      const saved = $('savedAnalyses');
+      archive.append(controls, cards);
+      archive.append(createElement('h3', 'Tidligere analyser'), saved);
+      const comparison = $('analysisCompare');
+      if (comparison) {
+        comparison._serverPlacement = true;
+        measure.after(comparison);
+        comparison.after(archive);
+      } else {
+        measure.after(archive);
+      }
+
+      const staticHistory = $('history')?.closest('section');
+      if (staticHistory) staticHistory.hidden = true;
+      $('videoChoiceSection').hidden = true;
+      $('uploadSection').hidden = true;
+      $('videoSection').hidden = true;
+      $('drawSection').hidden = true;
+      $('measureSection').hidden = true;
+    }
 
     say('Klar. Vælg en svømmer og en video.');
   }
 
   // Events.
 
-  searchInput.addEventListener('input', () => {
-    renderSwimmers();
-    renderSaved();
-  });
-
-  videoSearch.addEventListener('input', renderArchive);
   videoSort.addEventListener('change', renderArchive);
 
   $('teamFilter').addEventListener('change', () => {
@@ -1139,25 +1138,69 @@ if (location.pathname === '/app') {
   });
 
   $('person').addEventListener('change', () => {
-    if (me.role !== 'trainer' || me.approved) {
-      // Approved trainers open the profile only with the choose button.
+    if (activeSwimmerRef && activeSwimmerRef !== $('person').value &&
+      (window.asLatestAnalysis?.() || window.asHasUnsavedWork?.()) &&
+      !confirm('Der er analysearbejde, der ikke er gemt. Skift svømmer alligevel?')) {
+      $('person').value = activeSwimmerRef;
+      return;
     }
+    activeSwimmerRef = null;
+    $('videoChoiceSection').hidden = true;
+    $('uploadSection').hidden = true;
+    $('videoSection').hidden = true;
+    $('drawSection').hidden = true;
+    $('measureSection').hidden = true;
+    window.asResetAfterSave?.();
+    videoId = null;
+    const video = $('video');
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    renderSaved();
+    renderArchive();
   });
   $('chooseSwimmer')?.addEventListener('click', () => {
     if (!$('person').value) {
       say('Vælg en svømmer først.');
       return;
     }
-    if (window.asLatestAnalysis?.() && !confirm('Der er analysearbejde, der ikke er gemt. Skift svømmer alligevel?')) return;
+    if (activeSwimmerRef && activeSwimmerRef !== $('person').value &&
+      (window.asLatestAnalysis?.() || window.asHasUnsavedWork?.()) &&
+      !confirm('Der er analysearbejde, der ikke er gemt. Skift svømmer alligevel?')) return;
+    activeSwimmerRef = $('person').value;
     $('switchSwimmer').hidden = false;
+    $('videoChoiceSection').hidden = false;
+    $('uploadSection').hidden = false;
+    $('videoSection').hidden = true;
+    $('drawSection').hidden = true;
+    $('measureSection').hidden = true;
+    videoId = null;
+    const selectedVideo = $('video');
+    selectedVideo.pause();
+    selectedVideo.removeAttribute('src');
+    selectedVideo.load();
+    window.asResetAfterSave?.();
     renderSaved();
     renderArchive();
-    say('Svømmerprofil valgt.');
+    say('Svømmer valgt. Vælg eller upload en video som næste trin.');
   });
   $('switchSwimmer')?.addEventListener('click', () => {
-    if (window.asLatestAnalysis?.() && !confirm('Der er analysearbejde, der ikke er gemt. Skift svømmer alligevel?')) return;
+    if ((window.asLatestAnalysis?.() || window.asHasUnsavedWork?.()) &&
+      !confirm('Der er analysearbejde, der ikke er gemt. Skift svømmer alligevel?')) return;
+    activeSwimmerRef = null;
     $('person').value = '';
     $('switchSwimmer').hidden = true;
+    $('videoChoiceSection').hidden = true;
+    $('uploadSection').hidden = true;
+    $('videoSection').hidden = true;
+    $('drawSection').hidden = true;
+    $('measureSection').hidden = true;
+    window.asResetAfterSave?.();
+    videoId = null;
+    const video = $('video');
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
     renderSaved();
     renderArchive();
     say('Vælg en anden svømmer.');
@@ -1165,6 +1208,13 @@ if (location.pathname === '/app') {
 
   $('archive').addEventListener('change', openArchiveVideo);
   $('analysisVideo')?.addEventListener('change', () => {
+    $('archive').value = $('analysisVideo').value;
+  });
+  $('openAnalysisVideo')?.addEventListener('click', () => {
+    if (!$('analysisVideo')?.value) {
+      say('Vælg en eksisterende video først.');
+      return;
+    }
     $('archive').value = $('analysisVideo').value;
     $('archive').dispatchEvent(new Event('change'));
   });

@@ -338,7 +338,11 @@ test('approved trainer can save and reopen an analysis', async () => {
     worksWell: 'God kropsposition gennem hele armtaget.',
     improve: 'Albuen falder for tidligt under catch-fasen.',
     nextFocus: 'Arbejd med høj albue i undervandsfasen.',
-    rotationRules: []
+    rotationRules: [
+      {start: 1.25, end: 4.5, angle: 90},
+      {start: 4.5, end: 8, angle: 270}
+    ],
+    manualRotation: 180
   }, globalThis.pendingCookie));
   assert.equal(save.response.status, 201);
   assert.equal(typeof save.data.analysis.ref, 'string');
@@ -346,11 +350,57 @@ test('approved trainer can save and reopen an analysis', async () => {
   assert.equal(save.data.analysis.worksWell, 'God kropsposition gennem hele armtaget.');
   assert.equal(save.data.analysis.improve, 'Albuen falder for tidligt under catch-fasen.');
   assert.equal(save.data.analysis.nextFocus, 'Arbejd med høj albue i undervandsfasen.');
+  assert.equal(save.data.analysis.manualRotation, 180);
+  assert.equal(save.data.analysis.rotationRules.length, 2);
   globalThis.structuredAnalysisRef = save.data.analysis.ref;
 
   const saved = await request('/api/analyses', {headers: {Cookie: globalThis.pendingCookie}});
   assert.equal(saved.response.status, 200);
   assert.ok(saved.data.analyses.some(a => a.ref === save.data.analysis.ref));
+});
+
+test('rotation settings are isolated per analysis and reject invalid values', async () => {
+  const upload = await request('/api/videos?swimmerRef=' + encodeURIComponent(globalThis.swimmerRef), {
+    method: 'POST',
+    headers: {'Content-Type': 'video/mp4', Cookie: globalThis.pendingCookie, 'X-CSRF-Token': /(?:^|;\s*)as_csrf=([^;]+)/.exec(globalThis.pendingCookie)?.[1]},
+    body: Buffer.from([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70])
+  });
+  assert.equal(upload.response.status, 201);
+
+  const one = await request('/api/analyses', csrfOptions('POST', {
+    videoRef: upload.data.video.ref,
+    comment: 'Fiktiv første rotationsanalyse',
+    rotationRules: [{start: 0, end: 3, angle: 90}],
+    manualRotation: 90
+  }, globalThis.pendingCookie));
+  assert.equal(one.response.status, 201);
+
+  const two = await request('/api/analyses', csrfOptions('POST', {
+    videoRef: upload.data.video.ref,
+    comment: 'Fiktiv anden rotationsanalyse',
+    rotationRules: [{start: 0, end: 3, angle: 270}],
+    manualRotation: 270
+  }, globalThis.pendingCookie));
+  assert.equal(two.response.status, 201);
+  assert.equal(one.data.analysis.manualRotation, 90);
+  assert.equal(two.data.analysis.manualRotation, 270);
+  assert.notDeepEqual(one.data.analysis.rotationRules, two.data.analysis.rotationRules);
+
+  const invalid = await request('/api/analyses', csrfOptions('POST', {
+    videoRef: upload.data.video.ref,
+    comment: 'Ugyldig rotation',
+    rotationRules: [{start: 3, end: 1, angle: 45}],
+    manualRotation: 45
+  }, globalThis.pendingCookie));
+  assert.equal(invalid.response.status, 400);
+
+  const swimmerView = await request('/api/analyses', {headers: {Cookie: globalThis.swimmerCookie}});
+  const seenOne = swimmerView.data.analyses.find(a => a.ref === one.data.analysis.ref);
+  const seenTwo = swimmerView.data.analyses.find(a => a.ref === two.data.analysis.ref);
+  assert.equal(seenOne.manualRotation, 90);
+  assert.equal(seenOne.rotationRules[0].angle, 90);
+  assert.equal(seenTwo.manualRotation, 270);
+  assert.equal(seenTwo.rotationRules[0].angle, 270);
 });
 
 test('structured feedback is optional and missing feedback remains readable', async () => {
@@ -584,10 +634,10 @@ test('archive UI exposes title search, sorting, team/profile filtering and video
   const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
   const index = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
   assert.match(client, /video-card-grid|video-card/);
-  assert.match(client, /videoSort\.value === 'title'/);
+  assert.match(client, /Nyeste videoer først/);
   assert.match(client, /video\.title/);
   assert.match(client, /video\.swimmerRef !== selectedPerson/);
-  assert.match(client, /video\.team !== team/);
+  assert.match(client, /teamFilter/);
   assert.match(client, /Status: /);
   assert.doesNotMatch(client, /Arkivér analyse/);
   assert.match(client, /analysis\.status === 'Ny'/);
@@ -661,7 +711,8 @@ test('portal and app expose the requested role, login and upload experience', ()
   assert.match(portal, /Profilen er oprettet\. Du kan nu logge ind\./);
   assert.doesNotMatch(portal, />Log ud</);
   assert.doesNotMatch(portal, /Åbn videoanalyse/);
-  assert.match(index, /Upload eller optag video/);
+  assert.match(index, /Upload ny video/);
+  assert.match(index, /Vælg eller upload video/);
   assert.match(index, /Aktuel videoanalyse/);
   assert.match(index, /Vælg gemt video/);
   assert.match(index, /Skift svømmer/);

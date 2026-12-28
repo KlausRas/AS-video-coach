@@ -130,6 +130,8 @@ for (const a of db.analyses) {
   if (a.metrics !== undefined && (!a.metrics || typeof a.metrics !== 'object')) a.metrics = null;
   if (!Array.isArray(a.strokes)) a.strokes = [];
   if (!Array.isArray(a.events)) a.events = [];
+  if (!Array.isArray(a.rotationRules)) a.rotationRules = [];
+  if (![0, 90, 180, 270].includes(a.manualRotation)) a.manualRotation = 0;
 }
 persist();
 
@@ -304,6 +306,7 @@ function publicAnalysis(a) {
     improve: a.improve || '',
     nextFocus: a.nextFocus || '',
     rotationRules: a.rotationRules,
+    manualRotation: [0, 90, 180, 270].includes(a.manualRotation) ? a.manualRotation : 0,
     status: ['Ny', 'Set', 'Arkiveret'].includes(a.status) ? a.status : 'Ny',
     createdAt: a.createdAt,
     hasImage: Boolean(a.imageFilename),
@@ -823,6 +826,16 @@ export function createServer() {
         if (x.events !== undefined && (!Array.isArray(x.events) || x.events.length > 100)) {
           return fail(res, 400, 'Invalid race events');
         }
+        if (x.manualRotation !== undefined && ![0, 90, 180, 270].includes(x.manualRotation)) {
+          return fail(res, 400, 'Invalid manual rotation');
+        }
+        if (x.rotationRules !== undefined) {
+          if (!Array.isArray(x.rotationRules) || x.rotationRules.length > 50 ||
+            x.rotationRules.some(r => !r || !Number.isFinite(r.start) || !Number.isFinite(r.end) ||
+              r.end <= r.start || ![0, 90, 180, 270].includes(r.angle))) {
+            return fail(res, 400, 'Invalid rotation rules');
+          }
+        }
         if (!canViewVideo(u, video) || !video.swimmerId) return fail(res, 403, 'Approved trainers may only analyze swimmer videos');
         const swimmer = db.users.find(s => s.id === video.swimmerId);
         if (!swimmer) return fail(res, 400, 'Invalid swimmer');
@@ -837,6 +850,7 @@ export function createServer() {
           improve: typeof x.improve === 'string' ? x.improve.trim() : '',
           nextFocus: typeof x.nextFocus === 'string' ? x.nextFocus.trim() : '',
           rotationRules: Array.isArray(x.rotationRules) ? x.rotationRules.slice(0, 50) : [],
+          manualRotation: [0, 90, 180, 270].includes(x.manualRotation) ? x.manualRotation : 0,
           metrics: x.measurements && typeof x.measurements === 'object' ? x.measurements : null,
           strokes: Array.isArray(x.strokes) ? x.strokes.filter(Number.isFinite).slice(0, 10000) : [],
           events: Array.isArray(x.events) ? x.events.filter(e =>
