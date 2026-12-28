@@ -882,15 +882,30 @@ export function createServer() {
         if (Array.isArray(x.comparisons)) {
           for (const comparison of x.comparisons) {
             if (!comparison || typeof comparison.comment !== 'string' || comparison.comment.length > 2000 ||
-              typeof comparison.previousAnalysisRef !== 'string' ||
-              typeof comparison.afterAnalysisRef !== 'string') {
+              typeof comparison !== 'object') {
               return fail(res, 400, 'Invalid comparisons');
             }
-            const previous = db.analyses.find(a => a.ref === comparison.previousAnalysisRef);
-            const after = db.analyses.find(a => a.ref === comparison.afterAnalysisRef);
-            if (!previous || !after || previous.swimmerId !== swimmer.id || after.swimmerId !== swimmer.id ||
-              previous.ref === after.ref) {
-              return fail(res, 400, 'Comparisons must use another analysis for the same swimmer');
+            if (comparison.kind === 'previous') {
+              const previous = db.analyses.find(a => a.ref === comparison.previousAnalysisRef);
+              if (!previous || previous.swimmerId !== swimmer.id ||
+                typeof comparison.afterFrameRef !== 'string') {
+                return fail(res, 400, 'Comparisons must use a frame from another analysis for the same swimmer');
+              }
+              const frameOwner = db.analyses.find(a => comparison.afterFrameRef.startsWith(a.ref + '-frame-'));
+              if (!frameOwner || frameOwner.ref !== previous.ref) {
+                return fail(res, 400, 'The selected comparison frame does not belong to the previous analysis');
+              }
+            } else if (comparison.kind === 'frames') {
+              if (typeof comparison.beforeImage !== 'string' || typeof comparison.afterImage !== 'string') {
+                return fail(res, 400, 'Invalid comparisons');
+              }
+            } else {
+              const previous = db.analyses.find(a => a.ref === comparison.previousAnalysisRef);
+              const after = db.analyses.find(a => a.ref === comparison.afterAnalysisRef);
+              if (!previous || !after || previous.swimmerId !== swimmer.id || after.swimmerId !== swimmer.id ||
+                previous.ref === after.ref) {
+                return fail(res, 400, 'Comparisons must use another analysis for the same swimmer');
+              }
             }
           }
         }
@@ -949,13 +964,30 @@ export function createServer() {
           }
         }
         if (Array.isArray(x.comparisons)) {
+          const comparisonKeys = new Set();
           a.comparisons = [];
           for (let index = 0; index < x.comparisons.length; index++) {
             const comparison = x.comparisons[index];
+            const comparisonKey = JSON.stringify([
+              comparison.kind,
+              comparison.previousAnalysisRef,
+              comparison.afterAnalysisRef,
+              comparison.beforeFrameRef,
+              comparison.afterFrameRef,
+              comparison.comment,
+              comparison.beforeImage ? createHash('sha256').update(comparison.beforeImage).digest('hex') : null,
+              comparison.afterImage ? createHash('sha256').update(comparison.afterImage).digest('hex') : null
+            ]);
+            if (comparisonKeys.has(comparisonKey)) continue;
+            comparisonKeys.add(comparisonKey);
             const saved = {
               ref: `${a.ref}-comparison-${index + 1}`,
-              previousAnalysisRef: comparison.previousAnalysisRef,
-              afterAnalysisRef: comparison.afterAnalysisRef,
+              kind: comparison.kind === 'frames' || comparison.kind === 'previous'
+                ? comparison.kind : 'legacy',
+              previousAnalysisRef: typeof comparison.previousAnalysisRef === 'string'
+                ? comparison.previousAnalysisRef : null,
+              afterAnalysisRef: typeof comparison.afterAnalysisRef === 'string'
+                ? comparison.afterAnalysisRef : null,
               comment: comparison.comment,
               beforeFrameRef: typeof comparison.beforeFrameRef === 'string' ? comparison.beforeFrameRef : null,
               afterFrameRef: typeof comparison.afterFrameRef === 'string' ? comparison.afterFrameRef : null
@@ -999,6 +1031,36 @@ export function createServer() {
         if (!a || !frame?.imageFilename || !canViewAnalysis(u, a)) return fail(res, 403, 'Access denied');
         res.writeHead(200, {'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
         return fs.createReadStream(path.join(images, frame.imageFilename)).pipe(res);
+      }
+
+      if (req.method === 'GET' && /^\/api\/analyses\/[^/]+\/comparisons\/\d+\/(before|after)$/.test(route)) {
+        const u = auth(req, res);
+        if (!u) return;
+        const parts = route.split('/');
+        const analysisRef = parts[3];
+        const index = Number(parts[5]) - 1;
+        const side = parts[6];
+        const a = db.analyses.find(x => x.ref === analysisRef);
+        const comparison = a?.comparisons?.[index];
+        if (!a || !comparison || !canViewAnalysis(u, a)) return fail(res, 403, 'Access denied');
+
+        let filename = comparison[`${side}ImageFilename`];
+        const frameRef = comparison[`${side}FrameRef`];
+        if (!filename && frameRef) {
+          for (const candidate of db.analyses) {
+            if (!Array.isArray(candidate.frames)) continue;
+            const frame = candidate.frames.find(item => item.ref === frameRef);
+            if (frame?.imageFilename) {
+              filename = frame.imageFilename;
+              break;
+            }
+          }
+        }
+        if (!filename) return fail(res, 404, 'Video file not found');
+        const filePath = path.join(images, filename);
+        if (!fs.existsSync(filePath)) return fail(res, 404, 'Video file not found');
+        res.writeHead(200, {'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
+        return fs.createReadStream(filePath).pipe(res);
       }
 
       if (req.method === 'GET' && route === '/api/analyses') {

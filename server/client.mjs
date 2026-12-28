@@ -447,7 +447,12 @@ if (location.pathname === '/app') {
       const detail = createElement('article', undefined, 'analysis-detail');
       detail.append(createElement('h3', analysis.videoTitle || 'Analyse'));
       detail.append(createElement('p', `Analysetdato: ${formatDate(analysis.createdAt)} · Træner: ${analysis.trainerName || 'Ukendt træner'} · Status: ${analysis.status || 'Ny'}`));
-      if (analysis.overallComment) detail.append(createElement('p', `Samlet trænerkommentar: ${analysis.overallComment}`));
+      if (analysis.overallComment) {
+        const overallHeading = createElement('h4', 'Samlet trænerkommentar:');
+        overallHeading.style.fontWeight = '700';
+        detail.append(overallHeading);
+        detail.append(createElement('p', analysis.overallComment));
+      }
 
       if (Array.isArray(analysis.frames)) {
         for (let index = 0; index < analysis.frames.length; index++) {
@@ -459,7 +464,10 @@ if (location.pathname === '/app') {
             image.alt = `Stilbillede ${index + 1}`;
             detail.append(image);
           }
-          if (frame.comment) detail.append(createElement('p', `Individuel kommentar: ${frame.comment}`));
+          if (frame.comment) {
+            detail.append(createElement('h5', 'Trænerens kommentar:'));
+            detail.append(createElement('p', frame.comment));
+          }
           if (frame.measurements) detail.append(createElement('p', `Målinger: ${JSON.stringify(frame.measurements)}`));
         }
       }
@@ -486,12 +494,16 @@ if (location.pathname === '/app') {
       if (Array.isArray(analysis.comparisons)) {
         for (const comparison of analysis.comparisons) {
           detail.append(createElement('h4', 'Sammenligning'));
-          if (comparison.comment) detail.append(createElement('p', comparison.comment));
-          if (comparison.previousAnalysisRef || comparison.afterAnalysisRef) {
-            detail.append(createElement('p',
-              `Tidligere analyse: ${comparison.previousAnalysisRef || 'Ikke angivet'} · EFTER-analyse: ${comparison.afterAnalysisRef || 'Ikke angivet'}`
-            ));
+          const images = createElement('div', undefined, 'compare-images');
+          const comparisonIndex = analysis.comparisons.indexOf(comparison) + 1;
+          for (const side of ['before', 'after']) {
+            const image = document.createElement('img');
+            image.src = `/api/analyses/${encodeURIComponent(analysis.ref)}/comparisons/${comparisonIndex}/${side}`;
+            image.alt = side === 'before' ? 'FØR stilbillede' : 'EFTER stilbillede';
+            images.append(image);
           }
+          detail.append(images);
+          if (comparison.comment) detail.append(createElement('p', comparison.comment));
         }
       }
       const back = createElement('button', 'Tilbage til analyser');
@@ -582,7 +594,45 @@ if (location.pathname === '/app') {
 
     const panel = createElement('section', undefined, '');
     panel.id = 'trainerAnalysisCompare';
-    panel.append(createElement('h3', 'Sammenlign gemte analyser'));
+    panel.append(createElement('h3', 'Sammenligning af stilbilleder'));
+
+    const comparisonModes = createElement('div', undefined, 'compare-mode');
+    const currentMode = createElement('button', 'Fra den aktuelle analyse');
+    currentMode.id = 'comparisonModeCurrent';
+    currentMode.className = 'active';
+    const previousMode = createElement('button', 'Med tidligere analyse');
+    previousMode.id = 'comparisonModePrevious';
+    comparisonModes.append(currentMode, previousMode);
+    panel.append(comparisonModes);
+
+    const currentSection = createElement('div');
+    const currentSelectors = createElement('div', undefined, 'compare-selectors');
+    const currentBeforeLabel = createElement('label', 'FØR – stilbillede');
+    const currentBeforeSelect = document.createElement('select');
+    currentBeforeSelect.id = 'currentComparisonBefore';
+    currentBeforeLabel.append(currentBeforeSelect);
+    const currentAfterLabel = createElement('label', 'EFTER – stilbillede');
+    const currentAfterSelect = document.createElement('select');
+    currentAfterSelect.id = 'currentComparisonAfter';
+    currentAfterLabel.append(currentAfterSelect);
+    currentSelectors.append(currentBeforeLabel, currentAfterLabel);
+    currentSection.append(currentSelectors);
+    panel.append(currentSection);
+
+    const previousSection = createElement('div');
+    previousSection.hidden = true;
+    const previousSelectors = createElement('div', undefined, 'compare-selectors');
+    const previousAnalysisLabel = createElement('label', 'Tidligere analyse');
+    const previousAnalysisSelect = document.createElement('select');
+    previousAnalysisSelect.id = 'previousComparisonAnalysis';
+    previousAnalysisLabel.append(previousAnalysisSelect);
+    const previousFrameLabel = createElement('label', 'Stilbillede fra tidligere analyse');
+    const previousFrameSelect = document.createElement('select');
+    previousFrameSelect.id = 'previousComparisonFrame';
+    previousFrameLabel.append(previousFrameSelect);
+    previousSelectors.append(previousAnalysisLabel, previousFrameLabel);
+    previousSection.append(previousSelectors);
+    panel.append(previousSection);
 
     const selectors = createElement('div', undefined, 'compare-selectors');
     const beforeLabel = createElement('label', 'FØR');
@@ -605,46 +655,105 @@ if (location.pathname === '/app') {
     mode.append(sideButton, overlayButton);
     panel.append(mode);
 
-    const comparisonCommentLabel = createElement('label', 'Kommentar til sammenligningen');
+    const comparisonCommentLabel = createElement('label', 'Trænerens kommentar til sammenligningen');
     const comparisonComment = document.createElement('textarea');
     comparisonComment.id = 'comparisonComment';
     comparisonComment.rows = 3;
     comparisonComment.maxLength = 2000;
     comparisonCommentLabel.append(comparisonComment);
     panel.append(comparisonCommentLabel);
+    const comparisonList = createElement('div', undefined, 'comparison-added-list');
+    comparisonList.id = 'comparisonAddedList';
+    panel.append(comparisonList);
     const addComparison = createElement('button', 'Tilføj sammenligning til analyse');
     addComparison.type = 'button';
+    function renderAddedComparisons() {
+      comparisonList.replaceChildren();
+      const comparisons = Array.isArray(window.asCurrentComparisons) ? window.asCurrentComparisons : [];
+      if (!comparisons.length) {
+        comparisonList.append(createElement('p', 'Ingen sammenligninger tilføjet endnu.', 'note'));
+        return;
+      }
+      comparisons.forEach((comparison, index) => {
+        const card = createElement('article', undefined, 'compare-meta');
+        card.append(createElement('h4', `Sammenligning ${index + 1}`));
+        const comment = document.createElement('textarea');
+        comment.rows = 3;
+        comment.maxLength = 2000;
+        comment.value = comparison.comment || '';
+        comment.addEventListener('change', () => {
+          comparisons[index].comment = comment.value.trim();
+        });
+        card.append(createElement('label', 'Trænerens kommentar til sammenligningen'));
+        card.lastElementChild.append(comment);
+        const remove = createElement('button', 'Fjern sammenligning');
+        remove.type = 'button';
+        remove.addEventListener('click', () => {
+          comparisons.splice(index, 1);
+          renderAddedComparisons();
+          say('Sammenligningen er fjernet.');
+        });
+        card.append(remove);
+        comparisonList.append(card);
+      });
+    }
+    renderAddedComparisons();
     addComparison.addEventListener('click', () => {
-      const beforeRef = beforeSelect.value;
-      const afterRef = afterSelect.value;
-      if (!beforeRef || !afterRef) {
-        say('Vælg en tidligere analyse før og en tidligere analyse efter.');
-        return;
-      }
-      if (beforeRef === afterRef) {
-        say('Den samme analyse kan ikke vælges som både før og efter.');
-        return;
-      }
-      const beforeAnalysis = savedAnalyses.find(item => item.ref === beforeRef);
-      const afterAnalysis = savedAnalyses.find(item => item.ref === afterRef);
-      if (!beforeAnalysis || !afterAnalysis ||
-        beforeAnalysis.swimmerRef !== activeSwimmerRef ||
-        afterAnalysis.swimmerRef !== activeSwimmerRef) {
-        say('Sammenligning må kun bruges mellem analyser for den valgte svømmer.');
-        return;
-      }
       window.asCurrentComparisons = Array.isArray(window.asCurrentComparisons)
         ? window.asCurrentComparisons
         : [];
-      window.asCurrentComparisons.push({
-        previousAnalysisRef: beforeRef,
-        afterAnalysisRef: afterRef,
-        beforeFrameRef: null,
-        afterFrameRef: null,
-        comment: comparisonComment.value.trim(),
-        beforeImage: null,
-        afterImage: null
-      });
+      const latest = window.asLatestAnalysis?.();
+      if (!latest || !Array.isArray(latest.frames) || !latest.frames.length) {
+        say('Tilføj først stilbilleder til den aktuelle analyse.');
+        return;
+      }
+
+      if (comparisonMode === 'current') {
+        const beforeIndex = Number(currentBeforeSelect.value);
+        const afterIndex = Number(currentAfterSelect.value);
+        if (!Number.isInteger(beforeIndex) || !Number.isInteger(afterIndex)) {
+          say('Vælg to stilbilleder fra den aktuelle analyse.');
+          return;
+        }
+        if (beforeIndex === afterIndex) {
+          say('Det samme stilbillede må ikke vælges på begge sider.');
+          return;
+        }
+        window.asCurrentComparisons.push({
+          kind: 'frames',
+          previousAnalysisRef: null,
+          afterAnalysisRef: null,
+          beforeFrameRef: null,
+          afterFrameRef: null,
+          comment: comparisonComment.value.trim(),
+          beforeImage: latest.frames[beforeIndex].image,
+          afterImage: latest.frames[afterIndex].image
+        });
+      } else {
+        const beforeIndex = Number(currentBeforeSelect.value);
+        const previousAnalysisRef = previousAnalysisSelect.value;
+        const previousFrameRef = previousFrameSelect.value;
+        if (!Number.isInteger(beforeIndex) || !previousAnalysisRef || !previousFrameRef) {
+          say('Vælg et stilbillede fra den aktuelle analyse, en tidligere analyse og dens stilbillede.');
+          return;
+        }
+        const previousAnalysis = savedAnalyses.find(item => item.ref === previousAnalysisRef);
+        if (!previousAnalysis || previousAnalysis.swimmerRef !== activeSwimmerRef) {
+          say('Sammenligning må kun bruges mellem analyser for den valgte svømmer.');
+          return;
+        }
+        window.asCurrentComparisons.push({
+          kind: 'previous',
+          previousAnalysisRef,
+          afterAnalysisRef: null,
+          beforeFrameRef: null,
+          afterFrameRef: previousFrameRef,
+          comment: comparisonComment.value.trim(),
+          beforeImage: latest.frames[beforeIndex].image,
+          afterImage: null
+        });
+      }
+      renderAddedComparisons();
       say('Sammenligningen er tilføjet til den aktuelle analyse.');
       comparisonComment.value = '';
     });
@@ -681,6 +790,24 @@ if (location.pathname === '/app') {
 
     function refreshOptions() {
       const rows = rowsForSelected();
+      const currentFrames = window.asLatestAnalysis?.()?.frames || [];
+      currentBeforeSelect.replaceChildren(new Option('Vælg stilbillede', ''));
+      currentAfterSelect.replaceChildren(new Option('Vælg stilbillede', ''));
+      currentFrames.forEach((frame, index) => {
+        const label = `Stilbillede ${index + 1} · ${Number(frame.time).toFixed(2)} s`;
+        currentBeforeSelect.add(new Option(label, String(index)));
+        currentAfterSelect.add(new Option(label, String(index)));
+      });
+
+      previousAnalysisSelect.replaceChildren(new Option('Vælg tidligere analyse', ''));
+      for (const analysis of rows) {
+        previousAnalysisSelect.add(new Option(
+          `${formatDate(analysis.createdAt)} · ${analysis.videoTitle || 'Video uden titel'}`,
+          analysis.ref
+        ));
+      }
+      refreshPreviousFrames();
+
       beforeSelect.replaceChildren(new Option('Vælg tidligere analyse', ''));
       afterSelect.replaceChildren(new Option('Vælg nyere analyse', ''));
       for (const analysis of rows) {
@@ -696,6 +823,44 @@ if (location.pathname === '/app') {
         renderComparison();
       }
     }
+
+    function refreshPreviousFrames() {
+      previousFrameSelect.replaceChildren(new Option('Vælg stilbillede', ''));
+      const analysis = savedAnalyses.find(item => item.ref === previousAnalysisSelect.value);
+      if (!analysis || !Array.isArray(analysis.frames)) return;
+      analysis.frames.forEach((frame, index) => {
+        previousFrameSelect.add(new Option(
+          `Stilbillede ${index + 1} · ${frame.time !== null ? `${Number(frame.time).toFixed(2)} s` : 'Tid ikke angivet'}`,
+          frame.ref
+        ));
+      });
+    }
+
+    let comparisonMode = 'current';
+    currentMode.addEventListener('click', () => {
+      comparisonMode = 'current';
+      currentMode.classList.add('active');
+      previousMode.classList.remove('active');
+      currentSection.hidden = false;
+      previousSection.hidden = true;
+      renderComparison();
+    });
+    previousMode.addEventListener('click', () => {
+      comparisonMode = 'previous';
+      previousMode.classList.add('active');
+      currentMode.classList.remove('active');
+      currentSection.hidden = true;
+      previousSection.hidden = false;
+      refreshPreviousFrames();
+      renderComparison();
+    });
+    previousAnalysisSelect.addEventListener('change', () => {
+      refreshPreviousFrames();
+      renderComparison();
+    });
+    previousFrameSelect.addEventListener('change', renderComparison);
+    currentBeforeSelect.addEventListener('change', renderComparison);
+    currentAfterSelect.addEventListener('change', renderComparison);
 
     function applyTransforms() {
       const resultHost = $('compareResult');
@@ -777,6 +942,87 @@ if (location.pathname === '/app') {
     }
 
     async function renderComparison() {
+      if (comparisonMode === 'current' || comparisonMode === 'previous') {
+        const latest = window.asLatestAnalysis?.();
+        const host = $('compareResult');
+        host.replaceChildren();
+        if (!latest || !Array.isArray(latest.frames) || !latest.frames.length) {
+          host.append(createElement('p', 'Tilføj stilbilleder for at se sammenligningen.', 'missing-data'));
+          return;
+        }
+        let beforeImage = null;
+        let afterImage = null;
+        let beforeLabel = 'FØR';
+        let afterLabel = 'EFTER';
+        if (comparisonMode === 'current') {
+          const beforeIndex = Number(currentBeforeSelect.value);
+          const afterIndex = Number(currentAfterSelect.value);
+          if (!Number.isInteger(beforeIndex) || !Number.isInteger(afterIndex) || beforeIndex === afterIndex) return;
+          beforeImage = latest.frames[beforeIndex]?.image;
+          afterImage = latest.frames[afterIndex]?.image;
+        } else {
+          const beforeIndex = Number(currentBeforeSelect.value);
+          const frameRef = previousFrameSelect.value;
+          const analysisRef = previousAnalysisSelect.value;
+          const previous = savedAnalyses.find(item => item.ref === analysisRef);
+          const frameIndex = previous?.frames?.findIndex(frame => frame.ref === frameRef);
+          if (!Number.isInteger(beforeIndex) || frameIndex === undefined || frameIndex < 0) return;
+          beforeImage = latest.frames[beforeIndex]?.image;
+          afterImage = `/api/analyses/${encodeURIComponent(analysisRef)}/frames/${frameIndex + 1}`;
+        }
+        if (!beforeImage || !afterImage) return;
+
+        const adjustments = createElement('div', undefined, 'compare-adjustments');
+        adjustments.append(createAdjustment('FØR', 'before'), createAdjustment('EFTER', 'after'));
+        host.append(adjustments);
+        const resetButton = createElement('button', 'Nulstil zoom og position');
+        resetButton.type = 'button';
+        resetButton.addEventListener('click', resetAdjustments);
+        host.append(resetButton);
+        if (state.mode === 'side') {
+          const images = createElement('div', undefined, 'compare-images');
+          for (const [title, side, source] of [[beforeLabel, 'before', beforeImage], [afterLabel, 'after', afterImage]]) {
+            const frame = createElement('div', undefined, 'compare-frame');
+            frame.append(createElement('h3', title));
+            const img = document.createElement('img');
+            img.dataset.compareSide = side;
+            img.src = source;
+            img.alt = `${title} stilbillede`;
+            frame.append(img);
+            images.append(frame);
+          }
+          host.append(images);
+        } else {
+          const overlay = createElement('div', undefined, 'compare-overlay');
+          overlay.append(createElement('h3', 'FØR'));
+          const beforeImg = document.createElement('img');
+          beforeImg.src = beforeImage;
+          beforeImg.dataset.compareSide = 'before';
+          overlay.append(beforeImg);
+          const afterLayer = createElement('div', undefined, 'after-layer');
+          const afterImg = document.createElement('img');
+          afterImg.src = afterImage;
+          afterImg.dataset.compareSide = 'after';
+          afterLayer.append(afterImg);
+          overlay.append(afterLayer);
+          host.append(overlay);
+          const sliderLabel = createElement('label', 'Efter-billede synligt');
+          const split = document.createElement('input');
+          split.type = 'range';
+          split.min = '0';
+          split.max = '100';
+          split.value = String(state.split);
+          split.addEventListener('input', () => {
+            state.split = Number(split.value);
+            applyTransforms();
+          });
+          sliderLabel.append(split);
+          host.append(sliderLabel);
+        }
+        applyTransforms();
+        return;
+      }
+
       const beforeRef = beforeSelect.value;
       const afterRef = afterSelect.value;
       const host = $('compareResult');
@@ -1194,6 +1440,7 @@ if (location.pathname === '/app') {
       const payload = {
         videoRef: videoId,
         comment: analysis.comment || '',
+        overallComment: analysis.overallComment || '',
         worksWell: analysis.worksWell || '',
         improve: analysis.improve || '',
         nextFocus: analysis.nextFocus || '',
@@ -1202,6 +1449,8 @@ if (location.pathname === '/app') {
         measurements: analysis.metrics || null,
         strokes: analysis.strokes || [],
         events: analysis.events || [],
+        frames: analysis.frames || [],
+        comparisons: analysis.comparisons || [],
         image: analysis.image
       };
 
@@ -1219,10 +1468,22 @@ if (location.pathname === '/app') {
       );
 
       await loadSaved();
+      return {saved: true, analysis: result.analysis};
     } catch (error) {
       say('Analysen blev ikke gemt: ' + error.message);
+      throw error;
     }
   }
+
+  window.addEventListener('swim:save-final', async event => {
+    try {
+      const result = await saveAnalysis();
+      if (result?.saved) event.detail.resolve(result);
+      else event.detail.reject(new Error('Analysen blev ikke gemt.'));
+    } catch (error) {
+      event.detail.reject(error);
+    }
+  });
 
   async function init() {
     try {

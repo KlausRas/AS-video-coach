@@ -115,7 +115,7 @@ test('swimmer and video gates protect private data', () => {
 
 test('history step can open comparison for selected swimmer', () => {
   assert.match(client, /function ensureComparisonUI/);
-  assert.match(client, /FØR og EFTER|Sammenlign gemte analyser/);
+  assert.match(client, /Sammenligning af stilbilleder/);
   assert.match(client, /beforeRef === afterRef/);
   assert.match(client, /a\.swimmerRef === selected/);
 });
@@ -196,4 +196,50 @@ test('camera recording uses MediaRecorder and falls back clearly', () => {
   assert.match(client, /new MediaRecorder/);
   assert.match(client, /cameraRecordedFile/);
   assert.match(client, /understøttes ikke/);
+});
+
+test('comparison modes support current and previous frames', () => {
+  assert.match(client, /comparisonModeCurrent/);
+  assert.match(client, /comparisonModePrevious/);
+  assert.match(client, /currentComparisonBefore/);
+  assert.match(client, /previousComparisonAnalysis/);
+  assert.match(client, /previousComparisonFrame/);
+  assert.match(client, /Det samme stilbillede må ikke vælges på begge sider/);
+});
+
+test('comparison additions are editable removable and persist in payload', () => {
+  assert.match(client, /comparisonAddedList/);
+  assert.match(client, /Fjern sammenligning/);
+  assert.match(client, /comment\.addEventListener\('change'/);
+  assert.match(client, /comparisons: analysis\.comparisons/);
+  assert.match(server, /comparisonKeys/);
+});
+
+test('comparison server validation rejects another swimmer and legacy modes remain compatible', () => {
+  assert.match(server, /Comparisons must use a frame from another analysis for the same swimmer/);
+  assert.match(server, /previous\.swimmerId !== swimmer\.id/);
+  assert.match(server, /kind === 'frames'/);
+  assert.match(server, /kind: comparison\.kind/);
+});
+
+test('saved comparison images and frame references reopen through server routes', () => {
+  assert.match(server, /comparisons/);
+  assert.match(server, /beforeImageFilename/);
+  assert.match(server, /afterFrameRef/);
+  assert.match(client, /\/comparisons\/\$\{comparisonIndex\}/);
+});
+
+test('individual frame comments and bold overall comment are displayed separately', () => {
+  assert.match(client, /Trænerens kommentar:/);
+  assert.match(client, /Samlet trænerkommentar:/);
+  assert.match(client, /overallHeading\.style\.fontWeight = '700'/);
+  assert.match(client, /frame\.comment/);
+});
+
+test('video choice headings and upload section are cleaned up', () => {
+  assert.match(html, /<h2>Vælg eksisterende video<\/h2>/);
+  assert.doesNotMatch(html, /Vælg eller upload video/);
+  assert.doesNotMatch(html, /<h3>Upload eller optag ny video<\/h3>/);
+  assert.match(html, /<h2>Upload ny video<\/h2>/);
+  assert.match(html, /Upload video/);
 });
