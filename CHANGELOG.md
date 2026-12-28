@@ -1,5 +1,13 @@
 # Ændringslog
 
+## v1.0.0-beta.1 – kontrolleret releasekandidat
+
+- Dokumenterer stabilisering, lokal Node.js-betadrift og GitHub Pages-grænse.
+- Registrerer automatiseret udviklings-QA med 77 beståede tests.
+- Dokumenterer trænerguide, svømmerguide, Mac-installation og kendte begrænsninger.
+- Fastlægger sikkerhedsblokeringer for test med rigtige svømmere.
+- Indeholder ingen nye produktfunktioner.
+
 ## v0.9.10 - professionelt videoarkiv
 - Videotitler kan angives ved upload og redigeres af ejeren eller godkendte trænere.
 - Upload uden titel får en dato-/tidbaseret foreslået titel.

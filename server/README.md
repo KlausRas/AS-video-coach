@@ -1,5 +1,7 @@
 # Lokal backend-prototype (ikke produktionsklar)
 
+Denne backend er til SWIM ANALYTICS v1.0.0-beta.1, men må fortsat kun køres lokalt med fiktive data. GitHub Pages kan ikke starte eller hoste denne Node.js-server.
+
 Denne Node.js-server bruger kun indbyggede moduler:
 - Fælles profiloprettelse for svømmere og trænere med brugernavn og scrypt-hash.
 - Login med brugernavn/adgangskode, HttpOnly-session-cookie og rate limiting.

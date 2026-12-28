@@ -1,55 +1,75 @@
-# AS SWIM ANALYTICS v0.8
+# SWIM ANALYTICS v1.0.0-beta.1
 
-Lokal, mobilvenlig prototype til Aalborg Svømmeklub.
+**Lokal Node.js-beta til kontrolleret test med fiktive data.**
 
-## Start
-Åbn `index.html` i en moderne browser. På GitHub Pages skal `index.html` og `aalborg-svoemmeklub-logo.jpg` ligge i roden af repositoriet.
+SWIM ANALYTICS er en rollebaseret svømmeanalyseapplikation til godkendte trænere og svømmere. Den integrerer login, videoarkiv, videoanalyse, permanent lagring og udvikling over tid.
 
-## Nyt i v0.8
-- Video starter uden lyd, med tydelig knap til at slå lyd til/fra.
-- Manuelle rotationsknapper i trin af 90 grader, som kan bruges under afspilning.
-- Stilbilleder tages med den aktuelt valgte rotation, mens originalvideoen forbliver uændret.
-- Ved skiftende orientering i samme optagelse skal træneren justere rotationen undervejs. Browseren kan ikke altid udlede korrekt retning automatisk fra videofilen.
+## Hurtig start på Mac
+
+Se [MAC_SETUP.md](MAC_SETUP.md). Kort fortalt:
+
+1. Installer Node.js 22+.
+2. Kør `AS_CHIEF_PASSWORD="<unik adgangskode på mindst 16 tegn>" node server/server.mjs`.
+3. Åbn `http://127.0.0.1:8787/portal`.
+4. Brug kun fiktive profiler og syntetiske eller frie testvideoer.
+
+## Kørselstyper
+
+| Miljø | Backend | Backend-data | Egnet til |
+|---|---|---|---|
+| Lokal Node.js-testserver | Ja | Lokal `AS_DATA_DIR` | Kontrolleret beta-test |
+| GitHub Pages | Nej | Ingen | Kun statisk demovisning uden login/lagring |
+| Fremtidig hostet betaversion | Skal etableres særskilt | Sikret hostet lager | Ikke etableret i denne udgivelse |
+
+**GitHub Pages kan ikke køre den eksisterende Node.js-backend.** En Pages-side kan derfor ikke levere login, adgangskontrol, video-upload eller permanent lagring.
 
 ## Funktioner
-- Lokal videoupload, slowmotion, omtrentlig frame-navigation, stilbilleder
-- Streger, pile, cirkler, vinkelmåling, farve, zoom og kommentarer
-- Hurtig/avanceret analysetilstand
-- Registrér, ret og slet tag-tidsstempler; gennemsnitsfrekvens og graf over frekvens pr. cyklus
-- Start, breakout, vending og målgang med foreløbige længdetider
-- Taglængde og hastighed, når distance kendes over samme tidsinterval
-- Midlertidig analysehistorik, side-om-side og før/efter-skyder
-- Indbygget hjælp og guidet introduktion
 
-## Sikkerhed
-Ingen reel autentifikation, adgangsstyring, serverlagring eller profilsletning. Kun testmateriale uden personoplysninger. Analyser forsvinder ved genindlæsning. GitHub Pages er offentligt, men videoer uploades ikke til GitHub i denne demo.
+### Træner
+- Login, godkendelse og rollebaseret adgang.
+- Trinvis trænerworkflow.
+- Svømmervalg og videoarkiv.
+- Optagelse eller upload af video.
+- Videoafspilning og rotation.
+- Hurtig og avanceret analyse.
+- Flere stilbilleder i én analyse.
+- Individuelle billedkommentarer.
+- Sammenligning og før/efter-visning.
+- Samlet trænerkommentar og struktureret feedback.
+- Serverlagring, genåbning og historik.
+- Udviklingsgrafer og sammenligning over tid.
 
-## Begrænsninger
-- Frame-navigation via `currentTime` er ikke garanteret frame-præcis.
-- Tagregistrering er manuel; registrér samme punkt i hver komplette cyklus.
-- Længdetider er kun retvisende, når start/vending/målgang markeres korrekt, og distance svarer til svømmet længde.
-- Undervandsdistance måles ikke automatisk.
-- Vinkelmåling er todimensionel og påvirkes af kameravinklen.
+### Svømmer
+- Upload af egen video.
+- Mine analyser.
+- Mine videoer.
+- Min udvikling.
+- Min profil.
 
-Se `BRUGERMANUAL.md` og `ROADMAP.md`.
+Se [TRÆNER_GUIDE.md](TRÆNER_GUIDE.md), [SVØMMER_GUIDE.md](SVØMMER_GUIDE.md) og den eksisterende [BRUGERMANUAL.md](BRUGERMANUAL.md).
 
-## Lokal backend under udvikling
-Der er nu et særskilt `server/`-projekt med API og lokal testside til svømmeroprettelse, træneransøgning, godkendelse og privat filopbevaring. **Det er endnu ikke forbundet med analysevisningen i `index.html` og må ikke bruges med rigtige svømmerdata.** Se `server/README.md` for test og væsentlige sikkerhedsmangler.
+## Sikkerhed og datastatus
 
-## v0.9: Lokal integration af analyse og backend
+Denne udgave må kun bruges til fiktive testdata. Lokalt lager gemmes i `server/private-data/` eller den mappe, der angives via `AS_DATA_DIR`.
 
-Ved lokal drift på Node.js-serveren åbnes `/portal` til login og `/app` til analyse. En godkendt træner kan vælge svømmer, uploade eller åbne privat video og gemme stilbillede, kommentar, målinger og rotationsintervaller til serveren. Backend gemmer analysebilleder separat og kontrollerer adgang. GitHub Pages er fortsat kun en lokal browserdemo uden denne integration.
+Kritiske begrænsninger:
+- Ingen produktionshosting eller HTTPS.
+- Ingen sikker backup-/gendannelsesdrift.
+- Ingen antivirus-/malwareanalyse af uploads.
+- Ingen revisionslog eller MFA.
+- Uploadindholdet valideres kun delvist; `Content-Type` er ikke filindholdsgodkendelse.
+- Browser-/iOS-/Safari-fysisk test er ikke tilstrækkeligt dokumenteret.
 
-**Kun testdata:** Backend er en udviklingsprototype, ikke godkendt til rigtige svømmerdata. Mangler bl.a. produktionshosting, HTTPS, sessionsikkerhed, CSRF-beskyttelse, sikker backup og driftstest. Upload aldrig `server/private-data` eller adgangskoder til GitHub.
+Se [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) og `server/README.md`.
 
-## v0.9.1
-- Gemte analyser vises pr. svømmer med kommentarer og annoterede stilbilleder på den lokale `/app`-side.
-- Åbn tilknyttet video og genindlæs rotationsintervaller fra en gemt analyse. Gemte tegninger vises som billede, ikke som redigerbare vektorer.
-- Videoer starter uden lyd. Rotation ændrer visningen og ikke originalfilen; videoer med orienteringsskift skal kontrolleres manuelt.
-- Backendens adgangskontrol er testet via API; Safari/iPhone-test er endnu ikke udført.
+## QA
 
-## v0.9.2: Navigation og mobilbetjening
-- Tidsbaseret navigation har nu direkte indtastning af sekunder og bekræfter positionen efter browserens `seeked`-hændelse.
-- Pointertegning ignorerer ekstra samtidige berøringer og afslutter den aktive berøring sikkert.
-- Hjælpetekst forklarer rotation ved skiftende kameraorientering; gemte rotationsregler genindlæses efter videoindlæsning.
-- Vigtigt: Frame-eksakt navigation er fortsat ikke garanteret. Safari på Mac/iPhone kræver praktisk afprøvning.
+Kør den fuldt isolerede testpakke:
+
+```bash
+AS_DATA_DIR=/tmp/swim-qa-data \
+AS_BOOTSTRAP_TOKEN=fiktiv-qa-bootstrap-token \
+npm run qa
+```
+
+Seneste registrerede udviklingsgrenskørsel: **77 bestået, 0 fejlet, 0 ikke gennemført** på commit `31d5152`. Se [TEST_GUIDE.md](TEST_GUIDE.md) og [TESTRAPPORT.md](TESTRAPPORT.md).
