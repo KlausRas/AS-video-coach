@@ -80,7 +80,7 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   await expect(page.locator('#saveFinalStatus')).toContainText('Analyse gemt på serveren');
 });
 
-test('swimmer dashboard exposes only the four personal sections', async ({page, request}) => {
+test('swimmer dashboard exposes five personal sections', async ({page, request}) => {
   const suffix = Date.now().toString(36).slice(-8);
   const swimmer = await api(request, '/api/register', 'POST', {
     first: 'QaMaria', initial: 'T', username: `qa_ma_${suffix}`, password: 'qa-browser-maria-123', role: 'swimmer', team: 'AS4'
@@ -97,6 +97,7 @@ test('swimmer dashboard exposes only the four personal sections', async ({page, 
   await expect(page.locator('.swimmer-navigation')).toContainText('Upload video');
   await expect(page.locator('.swimmer-navigation')).toContainText('Mine analyser');
   await expect(page.locator('.swimmer-navigation')).toContainText('Mine videoer');
+  await expect(page.locator('.swimmer-navigation')).toContainText('Min udvikling');
   await expect(page.locator('.swimmer-navigation')).toContainText('Min profil');
   await expect(page.locator('#uploadSection')).toBeVisible();
 

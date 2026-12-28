@@ -1063,6 +1063,22 @@ export function createServer() {
         return fs.createReadStream(filePath).pipe(res);
       }
 
+      if (req.method === 'GET' && /^\/api\/swimmers\/[^/]+\/progress$/.test(route)) {
+        const u = auth(req, res);
+        if (!u) return;
+        const swimmerRef = decodeURIComponent(route.split('/')[3]);
+        const swimmer = db.users.find(user => user.ref === swimmerRef && user.role === 'swimmer');
+        if (!swimmer || !canSee(u, swimmer.id)) return fail(res, 403, 'Access denied');
+        const analyses = db.analyses
+          .filter(a => a.swimmerId === swimmer.id && canViewAnalysis(u, a))
+          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+          .map(publicAnalysis);
+        return json(res, 200, {
+          swimmer: publicUser(swimmer),
+          analyses
+        });
+      }
+
       if (req.method === 'GET' && route === '/api/analyses') {
         const u = auth(req, res);
         if (!u) return;
