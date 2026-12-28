@@ -1562,16 +1562,18 @@ if (location.pathname === '/app') {
     });
 
     const upload = sections.find(item => item.key === 'upload').panel;
-    upload.append($('uploadSection'));
-    $('uploadSection').hidden = false;
+    const uploadSection = $('uploadSection');
+    upload.append(uploadSection);
+    uploadSection.hidden = false;
 
     const analyses = sections.find(item => item.key === 'analyses').panel;
     analyses.append($('savedAnalyses'));
 
     const videos = sections.find(item => item.key === 'videos').panel;
-    videos.append($('videoCards'), $('videoSection'));
-    $('videoSection').hidden = true;
-    $('videoSection').classList.add('swimmer-player-only');
+    const videoSection = $('videoSection');
+    videos.append($('videoCards'), videoSection);
+    videoSection.hidden = true;
+    videoSection.classList.add('swimmer-player-only');
 
     const profile = sections.find(item => item.key === 'profile').panel;
     const details = createElement('dl', undefined, 'swimmer-profile');

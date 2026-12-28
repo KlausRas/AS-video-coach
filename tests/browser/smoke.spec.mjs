@@ -11,24 +11,25 @@ async function api(request, route, method = 'GET', payload, headers = {}) {
   return {response, data: await response.json().catch(() => ({}))};
 }
 
-function cookieHeader(response) {
-  const values = typeof response.headers()['set-cookie'] === 'string'
-    ? [response.headers()['set-cookie']]
-    : [];
-  return values.map(value => value.split(';')[0]).filter(Boolean).join('; ');
-}
-
 test('trainer navigation, swimmer selection, video controls and analysis save', async ({page, request}) => {
   const suffix = Date.now().toString(36).slice(-8);
+  const trainerUsername = 'qa_browser_trainer';
+  const trainerPassword = 'qa-browser-trainer-123';
   const registerTrainer = await api(request, '/api/register', 'POST', {
-    first: 'QaTræner', initial: 'T', username: `qa_tr_${suffix}`, password: 'qa-browser-trainer-123', role: 'trainer', team: 'AS1'
+    first: 'QaTræner', initial: 'T', username: trainerUsername, password: trainerPassword, role: 'trainer', team: 'AS1'
   });
-  expect(registerTrainer.response.ok()).toBeTruthy();
-
-  const bootstrap = await request.post('/api/bootstrap/approve-first-trainer/' + registerTrainer.data.profile.ref, {
-    headers: {'x-bootstrap-token': 'qa-fiktiv-bootstrap-token'}
+  expect([201, 409]).toContain(registerTrainer.response.status());
+  if (registerTrainer.response.status() === 201) {
+    const bootstrap = await request.post('/api/bootstrap/approve-first-trainer/' + registerTrainer.data.profile.ref, {
+      headers: {'x-bootstrap-token': 'qa-fiktiv-bootstrap-token'}
+    });
+    expect(bootstrap.status()).toBe(200);
+  }
+  const trainerLogin = await api(request, '/api/login', 'POST', {
+    username: trainerUsername, password: trainerPassword
   });
-  expect([200, 409]).toContain(bootstrap.status());
+  expect(trainerLogin.response.ok()).toBeTruthy();
+  expect(trainerLogin.data.user.approved).toBe(true);
 
   const registerSwimmer = await api(request, '/api/register', 'POST', {
     first: 'QaEmma', initial: 'T', username: `qa_sw_${suffix}`, password: 'qa-browser-swimmer-123', role: 'swimmer', team: 'AS1'
@@ -36,8 +37,8 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   expect(registerSwimmer.response.ok()).toBeTruthy();
 
   await page.goto('/portal');
-  await page.locator('#login input[name="username"]').fill(`qa_tr_${suffix}`);
-  await page.locator('#login input[name="password"]').fill('qa-browser-trainer-123');
+  await page.locator('#login input[name="username"]').fill(trainerUsername);
+  await page.locator('#login input[name="password"]').fill(trainerPassword);
   await page.locator('#loginSubmit').click();
   await page.waitForURL('**/app');
 
@@ -55,9 +56,7 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   await page.locator('#file').setInputFiles(videoPath);
   await page.locator('#videoTitle').fill('QA syntetisk bevægelsesvideo');
   await page.locator('#uploadVideo').click();
-  await expect(page.locator('#uploadStatus')).toContainText(/Video og miniature gemt|Uploader|gemt/i);
-
-  await page.locator('#openAnalysisVideo').click({timeout: 15_000}).catch(() => {});
+  await expect(page.locator('#videoSection')).toBeVisible();
   await page.locator('#playPause').click();
   await expect(page.locator('#video')).toBeVisible();
   await page.locator('#videoScrub').evaluate((element) => {
@@ -68,20 +67,17 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   await expect(page.locator('#rotationInfo')).toContainText('90');
   await page.locator('#rotateReset').click();
 
+  await page.locator('#advanced').click();
   await page.locator('#freeze').click();
-  await expect(page.locator('#comment')).toBeAttached();
-  await page.locator('#comment').evaluate((element) => {
-    element.value = 'QA individuel kommentar';
-    element.dispatchEvent(new Event('input', {bubbles: true}));
-  });
+  await page.locator('#comment').fill('QA individuel kommentar');
   await page.locator('#save').click();
   await expect(page.locator('#frameList')).toContainText(/stilbillede|kommentar/i);
 
   await page.locator('#toSaveStep').click();
-  await page.locator('#skipComparisonStep').click();
+  await page.getByRole('button', {name: 'Fortsæt til gem analyse'}).click();
   await page.locator('#overallComment').fill('QA samlet trænerkommentar');
   await page.locator('#saveFinalAnalysis').click();
-  await expect(page.locator('#saveFinalStatus')).not.toContainText(/Ingen bekræftelse/i);
+  await expect(page.locator('#saveFinalStatus')).toContainText('Analyse gemt på serveren');
 });
 
 test('swimmer dashboard exposes only the four personal sections', async ({page, request}) => {
@@ -102,6 +98,7 @@ test('swimmer dashboard exposes only the four personal sections', async ({page, 
   await expect(page.locator('.swimmer-navigation')).toContainText('Mine analyser');
   await expect(page.locator('.swimmer-navigation')).toContainText('Mine videoer');
   await expect(page.locator('.swimmer-navigation')).toContainText('Min profil');
+  await expect(page.locator('#uploadSection')).toBeVisible();
 
   await page.locator('#swimmerProfileTab').click();
   await expect(page.locator('#swimmerProfilePanel')).toBeVisible();
@@ -110,6 +107,8 @@ test('swimmer dashboard exposes only the four personal sections', async ({page, 
   await page.locator('#swimmerAnalysesTab').click();
   await expect(page.locator('#swimmerAnalysesPanel')).toBeVisible();
   await expect(page.locator('#swimmerUploadPanel')).toBeHidden();
+  await page.locator('#swimmerVideosTab').click();
+  await expect(page.locator('#swimmerVideosPanel')).toBeVisible();
 
   await page.locator('#logout').click();
   await expect(page).toHaveURL(/\/portal/);
