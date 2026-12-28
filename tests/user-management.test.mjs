@@ -669,7 +669,7 @@ test('swimmer dashboard fixes expose compact analyses, thumbnail recovery and re
 test('comparison UI preserves independent image adjustments and displays feedback and measurements', () => {
   const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
   const finalize = fs.readFileSync(path.join(process.cwd(), 'server/finalize.mjs'), 'utf8');
-  assert.match(client, /Sammenlign gemte analyser/);
+  assert.match(client, /Sammenligning af stilbilleder/);
   assert.match(client, /compareBefore/);
   assert.match(client, /compareAfter/);
   assert.match(client, /Før\/efter-skyder/);
@@ -712,7 +712,7 @@ test('portal and app expose the requested role, login and upload experience', ()
   assert.doesNotMatch(portal, />Log ud</);
   assert.doesNotMatch(portal, /Åbn videoanalyse/);
   assert.match(index, /Upload ny video/);
-  assert.match(index, /Vælg eller upload video/);
+  assert.match(index, /Vælg eksisterende video/);
   assert.match(index, /Aktuel videoanalyse/);
   assert.match(index, /Vælg gemt video/);
   assert.match(index, /Skift svømmer/);
