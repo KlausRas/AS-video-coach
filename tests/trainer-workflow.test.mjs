@@ -95,3 +95,48 @@ test('existing analysis features remain wired', () => {
     assert.ok(html.includes(feature) || client.includes(feature) || fs.readFileSync(path.resolve('server/finalize.mjs'), 'utf8').includes(feature));
   }
 });
+
+test('approved trainer has five-step workflow and one active step', () => {
+  assert.match(html, /id="trainerProgress"/);
+  for (const label of ['Vælg svømmer', 'Vælg video', 'Analysér', 'Gem', 'Historik']) {
+    assert.ok(html.includes(label));
+  }
+  assert.match(client, /function showTrainerStep/);
+  assert.match(client, /trainerWorkflowStep = step/);
+  assert.match(client, /aria-current/, 'progress marks active step');
+});
+
+test('swimmer and video gates protect private data', () => {
+  assert.match(client, /step > 1 && !activeSwimmerRef/);
+  assert.match(client, /step > 2 && !videoId/);
+  assert.match(html, /id="swimmerStatusLine"/);
+  assert.match(html, /id="saveSuccessActions"/);
+});
+
+test('history step can open comparison for selected swimmer', () => {
+  assert.match(client, /function ensureComparisonUI/);
+  assert.match(client, /FØR og EFTER|Sammenlign gemte analyser/);
+  assert.match(client, /beforeRef === afterRef/);
+  assert.match(client, /a\.swimmerRef === selected/);
+});
+
+test('step navigation preserves unsaved work and browser history', () => {
+  assert.match(client, /beforeunload/);
+  assert.match(client, /pushState/);
+  assert.match(client, /popstate/);
+  assert.match(client, /window\.asHasUnsavedWork/);
+  assert.match(client, /confirm\('Der er analysearbejde/);
+});
+
+test('server-confirmed save reset and failure preservation are implemented', () => {
+  assert.match(html, /id="saveFinalAnalysis">Gem analyse/);
+  assert.match(client, /Ingen bekræftelse fra serveren/);
+  assert.match(client, /window\.asResetAfterSave\?\.\(\)/);
+  assert.match(client, /Alle felter, markeringer og stilbilleder er bevaret/);
+});
+
+test('swimmers and pending trainers cannot enter trainer workflow', () => {
+  assert.match(client, /me\.role !== 'trainer' \|\| !me\.approved/);
+  assert.match(client, /me\.role === 'swimmer'/);
+  assert.match(client, /me\.role === 'trainer' && !me\.approved/);
+});
