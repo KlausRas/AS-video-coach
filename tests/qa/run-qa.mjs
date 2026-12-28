@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {countIncompleteNodeTests} from './node-results.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const qaDir = path.join(root, 'qa-results');
@@ -21,11 +22,13 @@ fs.writeFileSync(path.join(qaDir, 'node-tests.json'), nodeResult.stdout);
 let nodePassed = 0;
 let nodeFailed = 0;
 let nodeSkipped = 0;
+let nodeCountsComplete = false;
 try {
   const nodeOutput = nodeResult.stdout + nodeResult.stderr;
   nodePassed = (nodeOutput.match(/^✔/gm) || []).length;
   nodeFailed = (nodeOutput.match(/^✖/gm) || []).length;
-  nodeSkipped = (nodeOutput.match(/^↓|^ℹ.*skipped/gm) || []).length;
+  nodeSkipped = countIncompleteNodeTests(nodeOutput);
+  nodeCountsComplete = true;
 } catch {}
 
 const server = spawn(process.execPath, ['server/server.mjs'], {
@@ -133,4 +136,4 @@ fs.writeFileSync(path.join(qaDir, 'summary.json'), JSON.stringify({
 
 console.log(report);
 fs.rmSync(dataDir, {recursive: true, force: true});
-process.exitCode = failed > 0 || !healthy ? 1 : 0;
+process.exitCode = failed > 0 || !healthy || !nodeCountsComplete || nodeResult.status !== 0 ? 1 : 0;
