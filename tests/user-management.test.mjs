@@ -103,6 +103,9 @@ test('migration preserves UUID links and creates a backup only on migration', ()
   assert.equal(user.username, null);
   assert.equal(user.approved, true);
   assert.equal(db.videos[0].swimmerId, existingId);
+  assert.equal(db.videos[0].title, null);
+  assert.equal(db.videos[0].thumbnailFilename, null);
+  assert.equal(db.videos[0].duration, null);
   assert.equal(db.analyses[0].swimmerId, existingId);
   assert.equal(db.analyses[0].videoId, existingVideoId);
   assert.equal(typeof user.ref, 'string');
@@ -178,7 +181,11 @@ test('swimmer can upload and reopen only own video', async () => {
   const cookie = globalThis.swimmerCookie;
   const mp4 = Buffer.from([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70]);
   const csrf = /(?:^|;\s*)as_csrf=([^;]+)/.exec(cookie)?.[1];
-  const upload = await request('/api/videos?swimmerRef=' + encodeURIComponent(globalThis.swimmerRef), {
+  const upload = await request(
+    '/api/videos?swimmerRef=' + encodeURIComponent(globalThis.swimmerRef)
+    + '&title=' + encodeURIComponent('Crawl – undervandsoptagelse')
+    + '&duration=12.5',
+    {
     method: 'POST',
     headers: {
       'Content-Type': 'video/mp4',
@@ -189,6 +196,8 @@ test('swimmer can upload and reopen only own video', async () => {
   });
   assert.equal(upload.response.status, 201);
   assert.equal(upload.data.video.swimmerRef, globalThis.swimmerRef);
+  assert.equal(upload.data.video.title, 'Crawl – undervandsoptagelse');
+  assert.equal(upload.data.video.duration, 12.5);
   globalThis.ownVideoRef = upload.data.video.ref;
 
   const list = await request('/api/videos', {headers: {Cookie: cookie}});
@@ -205,6 +214,29 @@ test('swimmer can upload and reopen only own video', async () => {
 
   const swimmers = await request('/api/swimmers', {headers: {Cookie: cookie}});
   assert.equal(swimmers.response.status, 403);
+
+  const edit = await request('/api/videos/' + encodeURIComponent(globalThis.ownVideoRef),
+    csrfOptions('PATCH', {title: 'Butterfly – vending'}, cookie));
+  assert.equal(edit.response.status, 200);
+  assert.equal(edit.data.video.title, 'Butterfly – vending');
+
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64'
+  );
+  const thumbnail = await request('/api/videos/' + encodeURIComponent(globalThis.ownVideoRef) + '/thumbnail',
+    csrfOptions('POST', {image: 'data:image/png;base64,' + png.toString('base64')}, cookie));
+  assert.equal(thumbnail.response.status, 200);
+
+  const thumbnailGet = await request('/api/videos/' + encodeURIComponent(globalThis.ownVideoRef) + '/thumbnail',
+    {headers: {Cookie: cookie}});
+  assert.equal(thumbnailGet.response.status, 200);
+  assert.equal(thumbnailGet.response.headers.get('content-type'), 'image/png');
+
+  const noThumbnail = await request('/api/videos/' + encodeURIComponent(
+    JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8')).videos[0].ref
+  ) + '/thumbnail', {headers: {Cookie: cookie}});
+  assert.equal(noThumbnail.response.status, 403);
 });
 
 test('pending trainer uploads privately and cannot access swimmers or approve', async () => {
@@ -237,10 +269,17 @@ test('pending trainer uploads privately and cannot access swimmers or approve', 
   assert.equal(upload.response.status, 201);
   assert.equal(upload.data.video.swimmerRef, null);
   assert.equal(upload.data.video.ownerRef, globalThis.pendingTrainerRef);
+  assert.match(upload.data.video.title, /^Video – /);
 
   const ownList = await request('/api/videos', {headers: {Cookie: cookie}});
   assert.equal(ownList.response.status, 200);
   assert.ok(ownList.data.videos.every(v => v.ownerRef === globalThis.pendingTrainerRef));
+  if (ownList.data.videos.length) {
+    const placeholder = await request('/api/videos/' + encodeURIComponent(ownList.data.videos[0].ref) + '/thumbnail',
+      {headers: {Cookie: cookie}});
+    assert.equal(placeholder.response.status, 200);
+    assert.equal(placeholder.response.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
+  }
 
   const swimmers = await request('/api/swimmers', {headers: {Cookie: cookie}});
   assert.equal(swimmers.response.status, 403);
@@ -323,6 +362,18 @@ test('frontend reset is gated by confirmed server save and preserves work on fai
   assert.match(index, /if\(!result\?\.\s*saved\)throw/);
   assert.ok(index.indexOf("if(!result?.saved)throw") < index.indexOf("window.asResetAfterSave?.()"));
   assert.ok(index.indexOf("catch(e)") > index.indexOf("window.asResetAfterSave?.()"));
+});
+
+test('archive UI exposes title search, sorting, team/profile filtering and video cards', () => {
+  const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
+  const index = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+  assert.match(client, /video-card-grid|video-card/);
+  assert.match(client, /videoSort\.value === 'title'/);
+  assert.match(client, /video\.title/);
+  assert.match(client, /video\.swimmerRef !== selectedPerson/);
+  assert.match(client, /video\.team !== team/);
+  assert.match(index, /Videotitel \(3-100 tegn\)/);
+  assert.match(index, /accept="video\/mp4,video\/webm,video\/quicktime/);
 });
 
 test.after(async () => {

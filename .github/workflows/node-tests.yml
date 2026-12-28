@@ -3,7 +3,7 @@ name: Node.js quality checks
 on:
   pull_request:
     branches:
-      - develop-v0.9.9
+      - develop-v.0.9.10-b
 
 permissions:
   contents: read

@@ -1,5 +1,13 @@
 # Ændringslog
 
+## v0.9.10 - professionelt videoarkiv
+- Videotitler kan angives ved upload og redigeres af ejeren eller godkendte trænere.
+- Upload uden titel får en dato-/tidbaseret foreslået titel.
+- Miniaturebilleder genereres i browseren og gemmes privat sammen med videoen; manglende miniaturebilleder får en neutral pladsholder.
+- Arkivet vises som professionelle videokort med titel, svømmer, hold, dato, varighed og adgangskontrol.
+- Arkivet kan søges og sorteres efter titel og svømmer samt filtreres efter hold og valgt svømmerprofil.
+- Eksisterende videoer og analyser bevares; nye metadata er valgfrie og bagudkompatible.
+
 ## v0.9.6 - lokal testkandidat
 - Markeringer på stilbilleder beholder deres visuelle størrelse ved zoom.
 - Afslut og gem flyttet nederst.
