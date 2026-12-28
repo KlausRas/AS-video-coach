@@ -1,1 +1,1 @@
-AS SWIM ANALYTICS v0.9.8 - development / local test only
+AS SWIM ANALYTICS v1.0.0-beta.1

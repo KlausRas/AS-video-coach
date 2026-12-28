@@ -1,3 +1,110 @@
-<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Swim: Lokal profiltest</title><style>body{font:16px system-ui;background:#092338;color:white;margin:0;padding:18px}main{max-width:760px;margin:auto}section{background:#194057;padding:16px;margin:14px 0;border-radius:12px}input,select,button{padding:10px;margin:5px 0;max-width:100%;border-radius:7px}input,select{width:100%}button{background:#0b8ca8;color:white;border:0;font-weight:700;cursor:pointer}video{max-width:100%;max-height:350px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a2638;padding:12px;border-radius:9px}small{color:#d2e2eb}</style></head><body><main><h1>AS SWIM ANALYTICS: Lokal adgangstest</h1><p><a href="/app" style="color:#93e8ff">Åbn videoanalyse (kræver godkendt login)</a></p><p>Kun fiktive testpersoner og testvideoer. Denne side er ikke en sikker produktionsapp.</p><section><h2>Opret svømmer</h2><form id="swimmer"><input name="first" placeholder="Fornavn" required><input name="initial" placeholder="Efternavnsinitial" maxlength="1" required><select name="team"><option>AS1</option><option>AS2</option><option>AS3</option><option>AS4</option></select><button>Opret og få 12-tegns kode</button></form></section><section><h2>Ansøg om træneradgang</h2><form id="trainer"><input name="name" placeholder="Trænernavn" required><select name="team"><option>AS1</option><option>AS2</option><option>AS3</option><option>AS4</option></select><input name="password" type="password" minlength="16" placeholder="Adgangskode, mindst 16 tegn" required><button>Ansøg</button></form></section><section><h2>Log ind</h2><form id="login"><input name="identifier" placeholder="Profil-ID" required><input name="secret" type="password" placeholder="Personlig kode eller adgangskode" required><button>Log ind</button></form><button id="logout">Log ud</button><button id="pending">Vis afventende godkendelser</button><div id="approvals"></div></section><section><h2>Videoarkiv</h2><p><small>Godkendte svømmere kan uploade egne videoer. Godkendte trænere kan uploade til en svømmer, hvis profil-ID kendes.</small></p><input id="target" placeholder="Svømmerens profil-ID"><input id="video" type="file" accept="video/*"><button id="upload">Upload testvideo</button><button id="list">Vis videoer</button><div id="videos"></div></section><section><h2>Profil og sletning</h2><button id="me">Min profil</button><button id="delete">Slet min svømmerprofil og alt tilknyttet materiale</button></section><pre id="output" role="status">Klar til lokal test.</pre></main><script>
-(()=>{const $=id=>document.getElementById(id),out=x=>$('output').textContent=JSON.stringify(x,null,2);let current=null;async function call(route,method='GET',payload){try{const res=await fetch(route,{method,credentials:'same-origin',headers:payload?{'Content-Type':'application/json'}:{},body:payload?JSON.stringify(payload):undefined});const data=await res.json();out(data);if(!res.ok)throw Error(data.error||'Fejl');return data}catch(e){out({error:e.message});return null}}for(const [id,route] of [['swimmer','/api/register/swimmer'],['trainer','/api/register/trainer'],['login','/api/login']])$(id).addEventListener('submit',async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));const result=await call(route,'POST',data);if(id==='login'&&result)current=result.user;if(id==='swimmer'&&result)$('target').value=result.profile.id});$('logout').onclick=async()=>{await call('/api/logout','POST');current=null};$('me').onclick=async()=>{const r=await call('/api/me');if(r)current=r.user};$('pending').onclick=async()=>{const r=await call('/api/pending');$('approvals').replaceChildren();for(const u of r?.users||[]){const b=document.createElement('button');b.textContent='Godkend '+u.name+' ('+u.role+', '+u.team+')';b.onclick=async()=>{await call('/api/approve/'+encodeURIComponent(u.id),'POST');b.remove()};$('approvals').append(b)}};$('upload').onclick=async()=>{const f=$('video').files[0],id=$('target').value.trim();if(!f||!id){out({error:'Vælg fil og profil-ID'});return}try{const r=await fetch('/api/videos?swimmerId='+encodeURIComponent(id),{method:'POST',credentials:'same-origin',headers:{'Content-Type':f.type},body:f});out(await r.json())}catch(e){out({error:e.message})}};$('list').onclick=async()=>{const r=await call('/api/videos');$('videos').replaceChildren();for(const item of r?.videos||[]){const b=document.createElement('button');b.textContent='Afspil video '+item.id.slice(0,8);b.onclick=async()=>{const res=await fetch('/api/videos/'+encodeURIComponent(item.id)+'/file',{credentials:'same-origin'});if(!res.ok){out({error:'Ingen adgang'});return}const blob=await res.blob(),url=URL.createObjectURL(blob),v=document.createElement('video');v.controls=true;v.muted=true;v.src=url;v.onemptied=()=>URL.revokeObjectURL(url);$('videos').append(v)};$('videos').append(b)}};$('delete').onclick=async()=>{if(!current||current.role!=='swimmer'){out({error:'Log ind som svømmer først'});return}if(!confirm('Slet profil, videoer og analyser permanent fra aktivt lager?'))return;await call('/api/swimmers/'+encodeURIComponent(current.id),'DELETE');current=null}})();
-</script></body></html>
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>AS SWIM ANALYTICS v0.9.13 - Adgang</title>
+  <style>
+    *{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{font:16px system-ui;background:#092338;color:#fff;margin:0;padding:18px}
+    main{width:min(960px,100%);margin:auto}
+    .auth-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .auth-grid section{margin:0}
+    @media(max-width:700px){.auth-grid{grid-template-columns:1fr}.auth-grid section:first-child{order:0}}
+    section{background:#194057;padding:16px;margin:14px 0;border-radius:12px}
+    label{display:block;font-weight:700;margin-top:8px}
+    input,select,button{box-sizing:border-box;padding:10px;margin:5px 0;border-radius:7px;font-size:16px}
+    input,select{width:100%;min-height:44px}
+    button{min-width:44px;min-height:44px;background:#0b8ca8;color:white;border:0;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.65;cursor:not-allowed}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
+    a{display:inline-flex;align-items:center;min-height:44px}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a2638;padding:12px;border-radius:9px}
+    small{color:#d2e2eb}
+    @media(max-width:480px){body{padding:8px}main{padding:0}section{padding:12px;margin:9px 0;border-radius:10px}button{width:100%}}
+  </style>
+</head>
+<body>
+<main>
+  <h1>AS SWIM ANALYTICS v0.9.13</h1>
+  <p>Brug kun fiktive testpersoner og testdata.</p>
+
+  <div class="auth-grid">
+  <section>
+    <h2>Log ind</h2>
+    <form id="login">
+      <label>Brugernavn<input name="username" minlength="4" maxlength="20" autocomplete="username" required></label>
+      <label>Adgangskode<input name="password" type="password" autocomplete="current-password" required></label>
+      <button id="loginSubmit" type="submit">Log ind</button>
+    </form>
+  </section>
+  <section>
+    <h2>Opret profil</h2>
+    <form id="register">
+      <label>Fornavn<input name="first" maxlength="40" autocomplete="given-name" required></label>
+      <label>Første bogstav i efternavnet<input name="initial" maxlength="1" autocomplete="family-name" required></label>
+      <label>Brugernavn (4-20 tegn)<input name="username" minlength="4" maxlength="20" pattern="[A-Za-z0-9_.-]{4,20}" autocomplete="username" required></label>
+      <label>Adgangskode (mindst 12 tegn)<input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
+      <label>Rolle<select name="role" required>
+        <option value="swimmer">Svømmer</option>
+        <option value="trainer">Træner</option>
+      </select></label>
+      <label>Hold<select name="team" required>
+        <option>AS1</option><option>AS2</option><option>AS3</option><option>AS4</option>
+      </select></label>
+      <button id="registerSubmit" type="submit">Opret profil</button>
+    </form>
+  </section>
+  </div>
+
+  <pre id="output" role="status" aria-live="polite">Klar.</pre>
+</main>
+<script>
+(()=>{
+  const $=id=>document.getElementById(id);
+  const out=value=>$('output').textContent=typeof value==='string'?value:JSON.stringify(value,null,2);
+  async function call(route,method='GET',payload){
+    const match=/(?:^|;\s*)as_csrf=([^;]+)/.exec(document.cookie);
+    const csrf=match?decodeURIComponent(match[1]):'';
+    const response=await fetch(route,{
+      method,
+      credentials:'same-origin',
+      headers:{
+        ...(payload?{'Content-Type':'application/json'}:{}),
+        ...(['GET','HEAD','OPTIONS'].includes(method)||!csrf?{}:{'X-CSRF-Token':csrf})
+      },
+      body:payload?JSON.stringify(payload):undefined
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw Error(data.error||'Fejl');
+    return data;
+  }
+  $('register').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const data=Object.fromEntries(new FormData(event.target));
+    const button=$('registerSubmit');
+    button.disabled=true;
+    out('Opretter profil…');
+    try{
+      await call('/api/register','POST',data);
+      event.target.reset();
+      out('Profilen er oprettet. Du kan nu logge ind.');
+    }catch(error){out({error:error.message});}
+    finally{button.disabled=false;}
+  });
+  $('login').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const data=Object.fromEntries(new FormData(event.target));
+    const button=$('loginSubmit');
+    button.disabled=true;
+    out('Logger ind…');
+    try{
+      const result=await call('/api/login','POST',data);
+      out('Velkommen, '+result.user.name+'.');
+      window.setTimeout(()=>location.replace('/app'),150);
+    }catch(error){out(error.message);}
+    finally{button.disabled=false;}
+  });
+})();
+</script>
+</body>
+</html>
