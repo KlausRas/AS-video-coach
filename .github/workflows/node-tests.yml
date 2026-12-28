@@ -3,8 +3,7 @@ name: Node.js quality checks
 on:
   pull_request:
     branches:
-      - develop-v.0.9.12
-      - develop-v0.9.12
+      - develop-v0.9.13
 
 permissions:
   contents: read
@@ -15,12 +14,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Check JavaScript syntax
         run: |

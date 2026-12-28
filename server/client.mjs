@@ -840,6 +840,9 @@ if (location.pathname === '/app') {
     const swimmerRef = $('person').value;
 
     if (!file || !swimmerRef) return;
+    const uploadInputs = [$('file'), $('fileCamera')].filter(Boolean);
+    uploadInputs.forEach(input => input.disabled = true);
+    say('Uploader video og opretter miniature…');
     const titleInput = $('videoTitle');
     const title = titleInput.value.trim();
     if (title && (title.length < 3 || title.length > 100)) {
@@ -940,6 +943,11 @@ if (location.pathname === '/app') {
       say('Video gemt på serveren.');
     } catch (error) {
       say('Uploadfejl: ' + error.message);
+    } finally {
+      [$('file'), $('fileCamera')].filter(Boolean).forEach(input => {
+        input.disabled = false;
+        input.value = '';
+      });
     }
   }
 
@@ -1081,6 +1089,9 @@ if (location.pathname === '/app') {
   $('archive').addEventListener('change', openArchiveVideo);
 
   $('file').addEventListener('change', uploadVideo);
+  if ($('fileCamera')) {
+    $('fileCamera').addEventListener('change', uploadVideo);
+  }
 
   window.addEventListener('pagehide', () => {
     if (loadedUrl) URL.revokeObjectURL(loadedUrl);

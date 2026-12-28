@@ -145,24 +145,102 @@ function json(res, status, body, extra = {}) {
 }
 
 function fail(res, status, message) {
-  json(res, status, {error: message});
+  const translations = {
+    'Login required': 'Du skal logge ind.',
+    'Trainer approval pending': 'Trænerprofilen afventer godkendelse.',
+    'Access denied': 'Du har ikke adgang til denne handling.',
+    'CSRF validation failed': 'Sessionen kunne ikke valideres. Log ind igen.',
+    'Invalid credentials': 'Forkert brugernavn eller adgangskode.',
+    'Try again later': 'Prøv igen senere.',
+    'Server error': 'Der opstod en uventet serverfejl.',
+    'Not found': 'Siden eller ressourcen blev ikke fundet.',
+    'Unsupported video type': 'Videotypen understøttes ikke.',
+    'Invalid video file': 'Filen er ikke en gyldig videofil.',
+    'Invalid thumbnail': 'Miniaturebilledet er ugyldigt.',
+    'Invalid analysis': 'Analysen indeholder ugyldige oplysninger.',
+    'Invalid structured feedback': 'Den strukturerede feedback er ugyldig.',
+    'Invalid image': 'Stilbilledet er ugyldigt.',
+    'Invalid PNG': 'Stilbilledet skal være en gyldig PNG-fil.',
+    'Analysis not found': 'Analysen blev ikke fundet.',
+    'Video file not found': 'Videofilen blev ikke fundet.',
+    'Video must be 1 to 150 MB': 'Videofilen skal være mellem 1 og 150 MB.',
+    'Title must be 3 to 100 characters': 'Videotitlen skal være på 3-100 tegn.',
+    'Profile awaits approval': 'Profilen afventer godkendelse.',
+    'Invalid first name': 'Fornavnet er ugyldigt.',
+    'Invalid surname initial': 'Det første bogstav i efternavnet er ugyldigt.',
+    'Username is invalid or already in use': 'Brugernavnet er ugyldigt eller er allerede i brug.',
+    'Password must be at least 12 characters': 'Adgangskoden skal være mindst 12 tegn.',
+    'Invalid role': 'Vælg en gyldig rolle.',
+    'Invalid team': 'Holdet er ugyldigt.',
+    'Invalid migration fields': 'Oplysningerne til profiloverførslen er ugyldige.',
+    'Username is already in use': 'Brugernavnet er allerede i brug.',
+    'Existing credentials did not identify exactly one account': 'De eksisterende oplysninger kunne ikke identificere én profil.',
+    'Migration backup could not be created': 'Sikkerhedskopien kunne ikke oprettes.',
+    'Approval not permitted': 'Denne profil kan ikke godkendes.',
+    'A trainer cannot approve themselves': 'En træner kan ikke godkende sin egen profil.',
+    'Bootstrap is not configured': 'Den sikre startgodkendelse er ikke konfigureret.',
+    'Invalid bootstrap token': 'Startgodkendelsens nøgle er ugyldig.',
+    'A trainer is already approved': 'Der er allerede godkendt en træner.',
+    'Pending trainer not found': 'Den ventende trænerprofil blev ikke fundet.',
+    'Incomplete upload': 'Upload blev afbrudt eller er ufuldstændig.',
+    'Only the owner or an approved trainer may edit the title': 'Kun ejeren eller en godkendt træner må ændre titlen.',
+    'Approved trainers may only analyze swimmer videos': 'Træneren kan kun analysere videoer til en svømmerprofil.',
+    'Invalid swimmer': 'Svømmerprofilen er ugyldig.',
+    'Invalid measurements': 'Svømmedataene er ugyldige.',
+    'Invalid stroke data': 'Tagregistreringerne er ugyldige.',
+    'Invalid race events': 'Løbsmarkeringerne er ugyldige.',
+    'Analyses must belong to the same swimmer': 'Analyserne skal tilhøre samme svømmer.',
+    'Deletion not permitted': 'Profilen kan ikke slettes.'
+  };
+  json(res, status, {error: translations[message] || message});
 }
 
 function body(req, limit = maxBody) {
   return new Promise((resolve, reject) => {
     let chunks = [];
     let n = 0;
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const error = new Error('Forespørgslen overskred tidsgrænsen');
+      error.status = 408;
+      req.destroy();
+      reject(error);
+    }, 120000);
     req.on('data', chunk => {
+      if (settled) return;
       n += chunk.length;
       if (n > limit) {
-        reject(Object.assign(new Error('Request too large'), {status: 413}));
+        settled = true;
+        clearTimeout(timeout);
+        reject(Object.assign(new Error('Filen eller forespørgslen er for stor'), {status: 413}));
         req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('aborted', () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      const error = new Error('Upload blev afbrudt');
+      error.status = 400;
+      reject(error);
+    });
+    req.on('error', error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      if (!error.status) error.status = 400;
+      reject(error);
+    });
   });
 }
 
@@ -667,8 +745,40 @@ export function createServer() {
         if (!u) return;
         const entry = db.videos.find(v => v.ref === route.split('/')[3]);
         if (!entry || !canViewVideo(u, entry)) return fail(res, 403, 'Access denied');
-        res.writeHead(200, {'Content-Type': entry.mime, 'Content-Length': entry.bytes, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
-        return fs.createReadStream(path.join(media, entry.filename)).pipe(res);
+        const filePath = path.join(media, entry.filename);
+        if (!fs.existsSync(filePath)) return fail(res, 404, 'Video file not found');
+        const size = fs.statSync(filePath).size;
+        const range = req.headers.range;
+        if (range) {
+          const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+          if (!match) {
+            res.writeHead(416, {'Content-Range': `bytes */${size}`});
+            return res.end();
+          }
+          const start = match[1] ? Number(match[1]) : 0;
+          const end = match[2] ? Number(match[2]) : size - 1;
+          if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || end >= size) {
+            res.writeHead(416, {'Content-Range': `bytes */${size}`});
+            return res.end();
+          }
+          res.writeHead(206, {
+            'Content-Type': entry.mime,
+            'Content-Length': end - start + 1,
+            'Accept-Ranges': 'bytes',
+            'Content-Range': `bytes ${start}-${end}/${size}`,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff'
+          });
+          return fs.createReadStream(filePath, {start, end}).pipe(res);
+        }
+        res.writeHead(200, {
+          'Content-Type': entry.mime,
+          'Content-Length': size,
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff'
+        });
+        return fs.createReadStream(filePath).pipe(res);
       }
 
       if (req.method === 'GET' && route.startsWith('/api/videos/') && route.endsWith('/thumbnail')) {
@@ -832,7 +942,10 @@ export function createServer() {
       return fail(res, 404, 'Not found');
     } catch (error) {
       console.error(error);
-      if (!res.headersSent) fail(res, error.status || 500, error.status ? error.message : 'Server error');
+      if (!res.headersSent) {
+        if (error instanceof SyntaxError) return fail(res, 400, 'Forespørgslen indeholder ugyldige data.');
+        return fail(res, error.status || 500, error.status ? error.message : 'Server error');
+      }
       else res.destroy();
     }
   });
