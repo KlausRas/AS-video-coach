@@ -1,0 +1,166 @@
+name: SWIM QA – Manuel test
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_branch:
+        description: Udviklingsgren, der skal testes
+        required: true
+        type: string
+        default: develop-v0.9.13
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    name: SWIM QA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the selected test branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.test_branch }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check server/server.mjs
+          node --check server/client.mjs
+          node --check server/finalize.mjs
+          node --check server/migrate.mjs
+          node --check tests/qa/run-qa.mjs
+
+      - name: Run isolated QA suite
+        id: qa
+        env:
+          TMPDIR: ${{ runner.temp }}
+          AS_DATA_DIR: ${{ runner.temp }}/swim-qa-data
+          AS_BOOTSTRAP_TOKEN: fiktiv-qa-bootstrap-token
+        run: |
+          set -o pipefail
+          mkdir -p "$AS_DATA_DIR"
+          npm run qa 2>&1 | tee "$RUNNER_TEMP/swim-qa.log"
+
+      - name: Summarize and validate results
+        if: always()
+        env:
+          QA_OUTCOME: ${{ steps.qa.outcome }}
+          TEST_BRANCH: ${{ inputs.test_branch }}
+        run: |
+          mkdir -p qa-results
+          if [ -f "$RUNNER_TEMP/swim-qa.log" ]; then
+            cp "$RUNNER_TEMP/swim-qa.log" qa-results/qa-run.log
+          fi
+          node <<'NODE'
+          const fs = require('node:fs');
+          const issues = [];
+          let passed = 0, failed = 0, incomplete = 0;
+          let nodeComplete = false, browserComplete = false;
+
+          try {
+            const text = fs.readFileSync('qa-results/node-tests.json', 'utf8');
+            const count = name => {
+              const match = text.match(new RegExp(`^ℹ ${name} (\\d+)$`, 'm'));
+              if (!match) throw new Error(`Node-resultatet mangler ${name}`);
+              return Number(match[1]);
+            };
+            const total = count('tests');
+            const nodePassed = count('pass'), nodeFailed = count('fail');
+            const nodeIncomplete = count('cancelled') + count('skipped') + count('todo');
+            if (!total || total !== nodePassed + nodeFailed + nodeIncomplete) {
+              throw new Error('Node-resultatets optælling er ufuldstændig');
+            }
+            passed += nodePassed;
+            failed += nodeFailed;
+            incomplete += nodeIncomplete;
+            nodeComplete = true;
+            if (nodeFailed) {
+              for (const line of text.split('\n').filter(line => line.startsWith('✖'))) {
+                issues.push(`Node: ${line}`);
+              }
+            }
+          } catch (error) {
+            issues.push(`Node-resultat: ${error.message}`);
+          }
+
+          try {
+            const report = JSON.parse(fs.readFileSync('qa-results/playwright.json', 'utf8'));
+            if (!Array.isArray(report.suites) || !report.stats || !Array.isArray(report.errors)) {
+              throw new Error('ugyldigt Playwright-resultat');
+            }
+            const projects = new Set();
+            let browserTests = 0;
+            function visit(suite) {
+              for (const spec of suite.specs || []) {
+                for (const test of spec.tests || []) {
+                  browserTests++;
+                  projects.add(test.projectName);
+                  const results = test.results || [];
+                  const status = results.at(-1)?.status;
+                  if (status === 'passed') passed++;
+                  else if (status === 'failed' || status === 'timedOut') {
+                    failed++;
+                    issues.push(`Browser: ${spec.title} (${test.projectName}): ${status}`);
+                  }
+                  else if (!status || status === 'skipped' || status === 'interrupted') incomplete++;
+                  else throw new Error(`ukendt browserstatus: ${status}`);
+                  if (test.status === 'flaky') issues.push(`Ustabil test: ${spec.title} (${test.projectName})`);
+                }
+              }
+              for (const child of suite.suites || []) visit(child);
+            }
+            for (const suite of report.suites) visit(suite);
+            if (!browserTests || !projects.has('chromium') || !projects.has('webkit')) {
+              throw new Error('Chromium- eller WebKit-tests mangler');
+            }
+            for (const error of report.errors) issues.push(`Playwright: ${error.message || JSON.stringify(error)}`);
+            browserComplete = true;
+          } catch (error) {
+            issues.push(`Browserresultat: ${error.message}`);
+          }
+
+          if (process.env.QA_OUTCOME !== 'success') issues.push(`QA-kørslen blev ikke gennemført korrekt (${process.env.QA_OUTCOME || 'ikke startet'})`);
+          if (failed) issues.push(`${failed} test fejlede; kontrollér især API- og sikkerhedsfejl i logs.`);
+          const result = issues.length ? 'FEJLET' : incomplete ? 'IKKE FULDT GENNEMFØRT' : 'BESTÅET';
+          const lines = [
+            '# SWIM ANALYTICS – manuel QA',
+            '',
+            `- **Testgren:** ${process.env.TEST_BRANCH}`,
+            `- **Beståede:** ${nodeComplete && browserComplete ? passed : `mindst ${passed} (ufuldstændigt resultat)`}`,
+            `- **Fejlede:** ${nodeComplete && browserComplete ? failed : `mindst ${failed} (ufuldstændigt resultat)`}`,
+            `- **Ikke gennemførte:** ${nodeComplete && browserComplete ? incomplete : `mindst ${incomplete} (ukendt samlet antal)`}`,
+            `- **Samlet resultat:** ${result}`,
+            '',
+            '## Kritiske fejl og problemer',
+            '',
+            ...(issues.length ? issues.map(issue => `- ${issue.replace(/[\r\n]+/g, ' ')}`) : ['Ingen registreret.']),
+            '',
+            'Se QA-artifactet for den eksisterende rapport, detaljerede test- og serverlogs, screenshots og traces.',
+            ''
+          ];
+          const summary = lines.join('\n');
+          fs.writeFileSync('qa-results/actions-summary.md', summary);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+          if (issues.length || incomplete) process.exitCode = 1;
+          NODE
+
+      - name: Upload QA report, logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: swim-qa-manual-results
+          path: qa-results/
+          if-no-files-found: error
