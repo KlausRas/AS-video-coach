@@ -36,6 +36,10 @@ function backupDb() {
   const backup = dbPath + `.backup-${stamp}.json`;
   fs.copyFileSync(dbPath, backup, fs.constants.COPYFILE_EXCL);
   fs.chmodSync(backup, 0o600);
+  if (!fs.readFileSync(backup).equals(fs.readFileSync(dbPath))) {
+    try {fs.unlinkSync(backup);} catch {}
+    return null;
+  }
   return backup;
 }
 
@@ -70,21 +74,22 @@ function normalizeUser(u) {
   u.ref = typeof u.ref === 'string' && u.ref ? u.ref : uniqueRef();
   const legacyChief = u.role === 'chief';
   u.role = legacyChief ? 'trainer' : u.role;
-  u.approved = legacyChief ? true : Boolean(u.approved);
+  if (legacyChief) u.approved = true;
+  else if (u.role === 'swimmer' && u.approved === undefined) u.approved = true;
+  else u.approved = Boolean(u.approved);
   u.username = typeof u.username === 'string' && u.username.trim() ? u.username.trim() : null;
   u.secret = typeof u.secret === 'string' ? u.secret : null;
   u.passwordHash = typeof u.passwordHash === 'string' ? u.passwordHash : u.secret;
   if (!u.secret && u.passwordHash) u.secret = u.passwordHash;
   if (u.role === 'swimmer') u.name = u.name || [u.first, u.initial ? u.initial + '.' : ''].filter(Boolean).join(' ');
   if (u.role === 'chief') u.role = 'trainer';
-  u.approved = Boolean(u.approved);
+  if (u.role === 'swimmer') u.approved = true;
   return u;
 }
 
 let db = readDb();
 
-// Existing records are never deleted. Add migration fields and public references only.
-const migrationBackup = backupDb();
+// Existing records are never deleted or backed up during startup.
 db.users = Array.isArray(db.users) ? db.users : [];
 db.videos = Array.isArray(db.videos) ? db.videos : [];
 db.analyses = Array.isArray(db.analyses) ? db.analyses : [];
@@ -105,7 +110,10 @@ for (const u of db.users) {
     }
   }
 }
-for (const v of db.videos) v.ref = typeof v.ref === 'string' ? v.ref : uniqueRef();
+for (const v of db.videos) {
+  v.ref = typeof v.ref === 'string' ? v.ref : uniqueRef();
+  if (!v.ownerId && v.swimmerId) v.ownerId = v.swimmerId;
+}
 for (const a of db.analyses) a.ref = typeof a.ref === 'string' ? a.ref : uniqueRef();
 persist();
 
@@ -154,9 +162,11 @@ function publicUser(u) {
 }
 
 function publicVideo(v) {
+  const owner = db.users.find(u => u.id === (v.ownerId || v.swimmerId));
   return {
     ref: v.ref,
-    swimmerRef: db.users.find(u => u.id === v.swimmerId)?.ref,
+    swimmerRef: db.users.find(u => u.id === v.swimmerId)?.ref || null,
+    ownerRef: owner?.ref || null,
     bytes: v.bytes,
     createdAt: v.createdAt
   };
@@ -197,14 +207,35 @@ function user(req) {
 }
 
 function setSession(res, u) {
+  for (const [key, session] of sessions) {
+    if (session.id === u.id) sessions.delete(key);
+  }
   const token = randomBytes(32).toString('hex');
+  const csrf = randomBytes(32).toString('base64url');
   sessions.set(createHash('sha256').update(token).digest('hex'), {
     id: u.id,
+    csrf,
     expiresAt: Date.now() + 8 * 3600e3
   });
   return {
-    'Set-Cookie': `as_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${process.env.AS_SECURE_COOKIE === '1' ? '; Secure' : ''}`
+    'Set-Cookie': [
+      `as_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${process.env.AS_SECURE_COOKIE === '1' ? '; Secure' : ''}`,
+      `as_csrf=${csrf}; SameSite=Strict; Path=/; Max-Age=28800${process.env.AS_SECURE_COOKIE === '1' ? '; Secure' : ''}`
+    ]
   };
+}
+
+function requireSessionCsrf(req, res) {
+  const session = sessionData(req);
+  if (!session) return true;
+  const match = /(?:^|;\s*)as_csrf=([^;]+)/.exec(req.headers.cookie || '');
+  const cookieToken = match ? decodeURIComponent(match[1]) : '';
+  const headerToken = String(req.headers['x-csrf-token'] || '');
+  if (!cookieToken || !headerToken || cookieToken !== session.csrf) {
+    fail(res, 403, 'CSRF validation failed');
+    return false;
+  }
+  return true;
 }
 
 function auth(req, res, roles) {
@@ -230,8 +261,27 @@ function auth(req, res, roles) {
 }
 
 function canSee(u, swimmerId) {
+  if (u.role === 'swimmer') return u.approved && u.id === swimmerId;
+  if (u.role === 'trainer') return u.approved;
+  return false;
+}
+
+function canViewVideo(u, video) {
+  if (u.role === 'swimmer') return u.approved && video.swimmerId === u.id;
+  if (u.role === 'trainer' && u.approved) return true;
+  if (u.role === 'trainer' && !u.approved) return video.ownerId === u.id || video.swimmerId === u.id;
+  return false;
+}
+
+function canViewAnalysis(u, analysis) {
+  if (u.role === 'swimmer') return u.approved && analysis.swimmerId === u.id;
+  if (u.role === 'trainer' && u.approved) return true;
+  if (u.role === 'trainer' && !u.approved) {
+    const video = db.videos.find(v => v.id === analysis.videoId);
+    return analysis.trainerId === u.id || (video && (video.ownerId === u.id || video.swimmerId === u.id));
+  }
   if (!u.approved) return false;
-  return u.role === 'trainer' || u.id === swimmerId;
+  return u.id === swimmerId;
 }
 
 function usernameAvailable(username, excludeId) {
@@ -293,7 +343,7 @@ export function createServer() {
         return res.end(html);
       }
       if (req.method === 'GET' && route === '/api/health') {
-        return json(res, 200, {ok: true, mode: 'local-prototype', migrationBackup: Boolean(migrationBackup)});
+        return json(res, 200, {ok: true, mode: 'local-prototype'});
       }
 
       if (req.method === 'POST' && route === '/api/register') {
@@ -319,27 +369,29 @@ export function createServer() {
           initial,
           team,
           role,
-          approved: false,
+          approved: role === 'swimmer',
           username: username.toLowerCase(),
           secret: hash(password)
         };
         db.users.push(u);
         persist();
-        return json(res, 201, {profile: publicUser(u), status: role === 'trainer' ? 'awaiting trainer approval' : 'awaiting approval'});
+        return json(res, 201, {profile: publicUser(u), status: role === 'trainer' ? 'awaiting trainer approval' : 'active'});
       }
 
-      // Legacy account migration claim. The existing secret is proof of account possession.
+      // Legacy account migration claim. The existing secret is proof of account possession;
+      // ordinary users never enter or receive an internal UUID.
       if (req.method === 'POST' && route === '/api/migrate/claim-username') {
         const x = JSON.parse((await body(req)).toString());
-        const legacyId = String(x.legacyId || '');
         const username = String(x.username || '').trim();
         const password = String(x.password || '');
         const legacySecret = String(x.legacySecret || '');
         if (!validUsername(username) || password.length < 12) return fail(res, 400, 'Invalid migration fields');
         if (!usernameAvailable(username)) return fail(res, 409, 'Username is already in use');
-        const u = db.users.find(user => user.id === legacyId);
-        if (!u || u.username) return fail(res, 404, 'Account not eligible');
-        if (!check(legacySecret, u.secret)) return fail(res, 401, 'Invalid existing credentials');
+        const eligible = db.users.filter(u => !u.username && check(legacySecret, u.secret));
+        if (eligible.length !== 1) return fail(res, 401, 'Existing credentials did not identify exactly one account');
+        const u = eligible[0];
+        const migrationBackup = backupDb();
+        if (!migrationBackup) return fail(res, 500, 'Migration backup could not be created');
         u.username = username.toLowerCase();
         u.secret = hash(password);
         persist();
@@ -365,16 +417,19 @@ export function createServer() {
           return fail(res, 401, 'Invalid credentials');
         }
         attempts.delete(ip + ':' + username.toLowerCase());
-        if (!u.approved && u.role === 'swimmer') return fail(res, 403, 'Profile awaits approval');
         return json(res, 200, {user: publicUser(u)}, setSession(res, u));
       }
 
       if (req.method === 'POST' && route === '/api/logout') {
+        if (!requireSessionCsrf(req, res)) return;
         const session = sessionData(req);
         if (session) {
           for (const [key, value] of sessions) if (value.id === session.id) sessions.delete(key);
         }
-        return json(res, 200, {ok: true}, {'Set-Cookie': 'as_session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/'});
+        return json(res, 200, {ok: true}, {'Set-Cookie': [
+          'as_session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/',
+          'as_csrf=; Max-Age=0; SameSite=Strict; Path=/'
+        ]});
       }
 
       if (req.method === 'GET' && route === '/api/me') {
@@ -394,6 +449,7 @@ export function createServer() {
       }
 
       if (req.method === 'POST' && route.startsWith('/api/approve/')) {
+        if (!requireSessionCsrf(req, res)) return;
         const u = auth(req, res, ['trainer']);
         if (!u) return;
         if (!u.approved) return fail(res, 403, 'Trainer approval pending');
@@ -442,23 +498,48 @@ export function createServer() {
       }
 
       if (req.method === 'POST' && route === '/api/videos') {
+        if (!requireSessionCsrf(req, res)) return;
         const u = auth(req, res);
         if (!u) return;
-        if (u.role === 'trainer' && !u.approved) return fail(res, 403, 'Trainer approval pending');
-        if (u.role === 'swimmer' && !u.approved) return fail(res, 403, 'Profile awaits approval');
         const swimmerRef = url.searchParams.get('swimmerRef');
-        const target = db.users.find(x => x.ref === swimmerRef && x.role === 'swimmer' && x.approved);
-        if (!target || !canSee(u, target.id)) return fail(res, 403, 'Access denied');
+        let target = null;
+        if (u.role === 'swimmer') {
+          target = db.users.find(x => x.ref === swimmerRef && x.id === u.id);
+        } else if (u.role === 'trainer' && u.approved) {
+          if (swimmerRef) {
+            target = db.users.find(x => x.ref === swimmerRef && x.role === 'swimmer' && x.approved);
+          }
+        } else if (u.role === 'trainer' && !u.approved) {
+          if (swimmerRef && swimmerRef !== u.ref) return fail(res, 403, 'Pending trainers may only upload for themselves');
+        }
+        if (u.role === 'swimmer' && !target) return fail(res, 403, 'Access denied');
+        if (u.role === 'trainer' && u.approved && swimmerRef && !target) return fail(res, 403, 'Access denied');
         const mime = String(req.headers['content-type'] || '').split(';')[0];
         if (!types[mime]) return fail(res, 415, 'Unsupported video type');
         const declared = Number(req.headers['content-length']);
         if (!Number.isFinite(declared) || declared < 1 || declared > maxVideo) return fail(res, 413, 'Video must be 1 to 150 MB');
         const buffer = await body(req, maxVideo);
         if (buffer.length !== declared) return fail(res, 400, 'Incomplete upload');
+        const mp4 = buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+        const webm = buffer.subarray(0, 4).toString('hex') === '1a45dfa3';
+        const quicktime = mp4;
+        if ((mime === 'video/mp4' || mime === 'video/quicktime') && !mp4 && !quicktime) {
+          return fail(res, 400, 'Invalid video file');
+        }
+        if (mime === 'video/webm' && !webm) return fail(res, 400, 'Invalid video file');
         const id = randomUUID();
         const filename = id + types[mime];
         fs.writeFileSync(path.join(media, filename), buffer, {flag: 'wx', mode: 0o600});
-        const entry = {id, ref: uniqueRef(), swimmerId: target.id, filename, mime, bytes: buffer.length, createdAt: new Date().toISOString()};
+        const entry = {
+          id,
+          ref: uniqueRef(),
+          ownerId: u.id,
+          swimmerId: target ? target.id : null,
+          filename,
+          mime,
+          bytes: buffer.length,
+          createdAt: new Date().toISOString()
+        };
         db.videos.push(entry);
         persist();
         return json(res, 201, {video: publicVideo(entry)});
@@ -467,27 +548,27 @@ export function createServer() {
       if (req.method === 'GET' && route === '/api/videos') {
         const u = auth(req, res);
         if (!u) return;
-        if (u.role === 'trainer' && !u.approved) return fail(res, 403, 'Trainer approval pending');
-        return json(res, 200, {videos: db.videos.filter(v => canSee(u, v.swimmerId)).map(publicVideo)});
+        return json(res, 200, {videos: db.videos.filter(v => canViewVideo(u, v)).map(publicVideo)});
       }
 
       if (req.method === 'GET' && route.startsWith('/api/videos/') && route.endsWith('/file')) {
         const u = auth(req, res);
         if (!u) return;
-        if (u.role === 'trainer' && !u.approved) return fail(res, 403, 'Trainer approval pending');
         const entry = db.videos.find(v => v.ref === route.split('/')[3]);
-        if (!entry || !canSee(u, entry.swimmerId)) return fail(res, 403, 'Access denied');
+        if (!entry || !canViewVideo(u, entry)) return fail(res, 403, 'Access denied');
         res.writeHead(200, {'Content-Type': entry.mime, 'Content-Length': entry.bytes, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
         return fs.createReadStream(path.join(media, entry.filename)).pipe(res);
       }
 
       if (req.method === 'POST' && route === '/api/analyses') {
+        if (!requireSessionCsrf(req, res)) return;
         const u = auth(req, res, ['trainer']);
         if (!u) return;
         if (!u.approved) return fail(res, 403, 'Trainer approval pending');
         const x = JSON.parse((await body(req, 8 * 1024 * 1024)).toString());
         const video = db.videos.find(v => v.ref === x.videoRef);
         if (!video || typeof x.comment !== 'string' || x.comment.length > 2000) return fail(res, 400, 'Invalid analysis');
+        if (!canViewVideo(u, video) || !video.swimmerId) return fail(res, 403, 'Approved trainers may only analyze swimmer videos');
         const swimmer = db.users.find(s => s.id === video.swimmerId);
         if (!swimmer) return fail(res, 400, 'Invalid swimmer');
         const a = {
@@ -516,7 +597,7 @@ export function createServer() {
         const u = auth(req, res);
         if (!u) return;
         const a = db.analyses.find(x => x.ref === route.split('/')[3]);
-        if (!a || !a.imageFilename || !canSee(u, a.swimmerId)) return fail(res, 403, 'Access denied');
+        if (!a || !a.imageFilename || !canViewAnalysis(u, a)) return fail(res, 403, 'Access denied');
         res.writeHead(200, {'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
         return fs.createReadStream(path.join(images, a.imageFilename)).pipe(res);
       }
@@ -524,11 +605,11 @@ export function createServer() {
       if (req.method === 'GET' && route === '/api/analyses') {
         const u = auth(req, res);
         if (!u) return;
-        if (u.role === 'trainer' && !u.approved) return fail(res, 403, 'Trainer approval pending');
-        return json(res, 200, {analyses: db.analyses.filter(a => canSee(u, a.swimmerId)).map(publicAnalysis)});
+        return json(res, 200, {analyses: db.analyses.filter(a => canViewAnalysis(u, a)).map(publicAnalysis)});
       }
 
       if (req.method === 'DELETE' && route.startsWith('/api/swimmers/')) {
+        if (!requireSessionCsrf(req, res)) return;
         const u = auth(req, res);
         if (!u) return;
         const target = db.users.find(x => x.ref === route.split('/')[3] && x.role === 'swimmer');

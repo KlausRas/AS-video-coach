@@ -47,6 +47,12 @@ Efter lokal opstart: log ind via `/portal`, og åbn `/app` for den integrerede v
 
 ## Migration og første træner
 
-Ved første læsning af en eksisterende `db.json` oprettes automatisk en tidsstemplet `db.json.backup-...json`-backup, hvis databasen allerede findes. Eksisterende bruger-ID'er, video-ID'er, svømmertilknytninger og analyser bevares. Konti uden brugernavn kan claim'e ét brugernavn via `POST /api/migrate/claim-username` med det eksisterende hemmelige login og en ny adgangskode på mindst 12 tegn. CLI-migrationen kører med miljøvariablerne `AS_MIGRATION_LEGACY_ID`, `AS_MIGRATION_LEGACY_SECRET`, `AS_MIGRATION_USERNAME` og `AS_MIGRATION_PASSWORD`; den kræver `AS_DATA_DIR` kun ved ikke-standard lager.
+Serverstart opretter ikke længere automatiske backups. Eksisterende data normaliseres uden slettelse: interne bruger-, video- og analyse-ID'er bevares, og manglende offentlige `ref`-værdier tilføjes.
+
+API-migration opretter en verificerbar `db.json.backup-<tid>.json`-kopi før én konto får brugernavn og adgangskode. Almindelige brugere sender ikke et internt bruger-ID; de sender `legacySecret`, `username` og den nye adgangskode til `POST /api/migrate/claim-username`. Migration afvises medmindre hemmeligheden entydigt identificerer én konto og brugernavnet er ledigt.
+
+Den administrative CLI-migration kræver stadig det valgte interne `AS_MIGRATION_LEGACY_ID` sammen med `AS_MIGRATION_LEGACY_SECRET`, `AS_MIGRATION_USERNAME` og `AS_MIGRATION_PASSWORD`. Sæt `AS_DATA_DIR` ved ikke-standard lager. CLI'en verificerer backupstien og filrettighederne før overskrivning.
+
+For at gendanne, stop serveren og kopier den valgte backupfil over `db.json` i datamappen. Kontroller derefter, at mappen og filen kun er læsbare af ejeren (`chmod 700` på datamappen og `chmod 600` på backup/`db.json`) før genstart.
 
 Den første godkendte træner godkendes via `POST /api/bootstrap/approve-first-trainer/REF` med `x-bootstrap-token`. Token skal være sat som `AS_BOOTSTRAP_TOKEN`, og bootstrapdeaktiveres automatisk, når én træner allerede er godkendt. Nøglen må aldrig lægges i GitHub eller UI.
