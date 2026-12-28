@@ -20,7 +20,15 @@ window.addEventListener('swim:save-final',async event=>{
   const videos=(await api('/api/videos')).videos;
   const video=videos.find(v=>v.ref===videoId);
   if(!video||video.swimmerRef!==document.getElementById('person').value)throw Error('Video og svømmerprofil stemmer ikke overens');
-  const payload={videoRef:videoId,comment:analysis.comment||'',image:analysis.image,rotationRules:analysis.rotationRules||[]};
+  const payload={
+   videoRef:videoId,
+   comment:analysis.comment||'',
+   worksWell:analysis.worksWell||'',
+   improve:analysis.improve||'',
+   nextFocus:analysis.nextFocus||'',
+   image:analysis.image,
+   rotationRules:analysis.rotationRules||[]
+  };
   const saved=await api('/api/analyses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!saved.analysis?.ref)throw Error('Serveren bekræftede ikke analysen');
   document.getElementById('refreshSaved')?.click();

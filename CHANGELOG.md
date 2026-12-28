@@ -28,3 +28,9 @@
 - Foer/efter: zoom, vandret og lodret justering samlet i hver sin tydelige gruppe.
 
 - Removed nonfunctional guided tour button and associated code. Help retained.
+## v0.9.11 - struktureret feedback og læsestatus
+
+- Tilføjer de valgfrie felter Det fungerer godt, Det kan forbedres og Fokus til næste træning.
+- Tilføjer permanent status Ny, Set og Arkiveret på analyser.
+- Viser svømmerens analyseoversigt med feedback, status, videotitel og åbne/arkivér handlinger.
+- Udvider serverautorisation og isolerede tests.
