@@ -1,4 +1,4 @@
-// AS SWIM ANALYTICS v0.9.10 - local backend
+// AS SWIM ANALYTICS v0.9.11 - local backend
 import http from 'node:http';
 import {
   randomBytes,
@@ -121,7 +121,13 @@ for (const v of db.videos) {
   if (typeof v.duration !== 'number' || !Number.isFinite(v.duration) || v.duration < 0) v.duration = null;
   if (typeof v.thumbnailFilename !== 'string') v.thumbnailFilename = null;
 }
-for (const a of db.analyses) a.ref = typeof a.ref === 'string' ? a.ref : uniqueRef();
+for (const a of db.analyses) {
+  a.ref = typeof a.ref === 'string' ? a.ref : uniqueRef();
+  if (!['Ny', 'Set', 'Arkiveret'].includes(a.status)) a.status = 'Ny';
+  if (typeof a.worksWell !== 'string') a.worksWell = '';
+  if (typeof a.improve !== 'string') a.improve = '';
+  if (typeof a.nextFocus !== 'string') a.nextFocus = '';
+}
 persist();
 
 function json(res, status, body, extra = {}) {
@@ -186,12 +192,18 @@ function publicVideo(v) {
 }
 
 function publicAnalysis(a) {
+  const video = db.videos.find(v => v.id === a.videoId);
   return {
     ref: a.ref,
-    videoRef: db.videos.find(v => v.id === a.videoId)?.ref,
+    videoRef: video?.ref,
+    videoTitle: video?.title || null,
     swimmerRef: db.users.find(u => u.id === a.swimmerId)?.ref,
     comment: a.comment,
+    worksWell: a.worksWell || '',
+    improve: a.improve || '',
+    nextFocus: a.nextFocus || '',
     rotationRules: a.rotationRules,
+    status: ['Ny', 'Set', 'Arkiveret'].includes(a.status) ? a.status : 'Ny',
     createdAt: a.createdAt,
     hasImage: Boolean(a.imageFilename)
   };
@@ -660,6 +672,11 @@ export function createServer() {
         const x = JSON.parse((await body(req, 8 * 1024 * 1024)).toString());
         const video = db.videos.find(v => v.ref === x.videoRef);
         if (!video || typeof x.comment !== 'string' || x.comment.length > 2000) return fail(res, 400, 'Invalid analysis');
+        for (const key of ['worksWell', 'improve', 'nextFocus']) {
+          if (x[key] !== undefined && (typeof x[key] !== 'string' || x[key].length > 2000)) {
+            return fail(res, 400, 'Invalid structured feedback');
+          }
+        }
         if (!canViewVideo(u, video) || !video.swimmerId) return fail(res, 403, 'Approved trainers may only analyze swimmer videos');
         const swimmer = db.users.find(s => s.id === video.swimmerId);
         if (!swimmer) return fail(res, 400, 'Invalid swimmer');
@@ -670,7 +687,11 @@ export function createServer() {
           swimmerId: swimmer.id,
           trainerId: u.id,
           comment: x.comment,
+          worksWell: typeof x.worksWell === 'string' ? x.worksWell.trim() : '',
+          improve: typeof x.improve === 'string' ? x.improve.trim() : '',
+          nextFocus: typeof x.nextFocus === 'string' ? x.nextFocus.trim() : '',
           rotationRules: Array.isArray(x.rotationRules) ? x.rotationRules.slice(0, 50) : [],
+          status: 'Ny',
           createdAt: new Date().toISOString()
         };
         if (x.image) {
@@ -698,6 +719,30 @@ export function createServer() {
         const u = auth(req, res);
         if (!u) return;
         return json(res, 200, {analyses: db.analyses.filter(a => canViewAnalysis(u, a)).map(publicAnalysis)});
+      }
+
+      if (req.method === 'POST' && route.startsWith('/api/analyses/') && route.endsWith('/open')) {
+        if (!requireSessionCsrf(req, res)) return;
+        const u = auth(req, res, ['swimmer']);
+        if (!u) return;
+        const ref = route.split('/')[3];
+        const a = db.analyses.find(x => x.ref === ref);
+        if (!a || a.swimmerId !== u.id) return fail(res, 403, 'Access denied');
+        a.status = 'Set';
+        persist();
+        return json(res, 200, {analysis: publicAnalysis(a)});
+      }
+
+      if (req.method === 'POST' && route.startsWith('/api/analyses/') && route.endsWith('/archive')) {
+        if (!requireSessionCsrf(req, res)) return;
+        const u = auth(req, res, ['swimmer']);
+        if (!u) return;
+        const ref = route.split('/')[3];
+        const a = db.analyses.find(x => x.ref === ref);
+        if (!a || a.swimmerId !== u.id) return fail(res, 403, 'Access denied');
+        a.status = 'Arkiveret';
+        persist();
+        return json(res, 200, {analysis: publicAnalysis(a)});
       }
 
       if (req.method === 'DELETE' && route.startsWith('/api/swimmers/')) {

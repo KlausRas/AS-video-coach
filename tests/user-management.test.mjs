@@ -108,6 +108,10 @@ test('migration preserves UUID links and creates a backup only on migration', ()
   assert.equal(db.videos[0].duration, null);
   assert.equal(db.analyses[0].swimmerId, existingId);
   assert.equal(db.analyses[0].videoId, existingVideoId);
+  assert.equal(db.analyses[0].status, 'Ny');
+  assert.equal(db.analyses[0].worksWell, '');
+  assert.equal(db.analyses[0].improve, '');
+  assert.equal(db.analyses[0].nextFocus, '');
   assert.equal(typeof user.ref, 'string');
   assert.equal(fs.readdirSync(dir).filter(name => name.includes('.backup-')).length, 0);
 });
@@ -331,14 +335,90 @@ test('approved trainer can save and reopen an analysis', async () => {
   const save = await request('/api/analyses', csrfOptions('POST', {
     videoRef: upload.data.video.ref,
     comment: 'Fiktiv teknisk kommentar',
+    worksWell: 'God kropsposition gennem hele armtaget.',
+    improve: 'Albuen falder for tidligt under catch-fasen.',
+    nextFocus: 'Arbejd med høj albue i undervandsfasen.',
     rotationRules: []
   }, globalThis.pendingCookie));
   assert.equal(save.response.status, 201);
   assert.equal(typeof save.data.analysis.ref, 'string');
+  assert.equal(save.data.analysis.status, 'Ny');
+  assert.equal(save.data.analysis.worksWell, 'God kropsposition gennem hele armtaget.');
+  assert.equal(save.data.analysis.improve, 'Albuen falder for tidligt under catch-fasen.');
+  assert.equal(save.data.analysis.nextFocus, 'Arbejd med høj albue i undervandsfasen.');
+  globalThis.structuredAnalysisRef = save.data.analysis.ref;
 
   const saved = await request('/api/analyses', {headers: {Cookie: globalThis.pendingCookie}});
   assert.equal(saved.response.status, 200);
   assert.ok(saved.data.analyses.some(a => a.ref === save.data.analysis.ref));
+});
+
+test('structured feedback is optional and missing feedback remains readable', async () => {
+  const upload = await request('/api/videos?swimmerRef=' + encodeURIComponent(globalThis.swimmerRef), {
+    method: 'POST',
+    headers: {'Content-Type': 'video/mp4', Cookie: globalThis.pendingCookie, 'X-CSRF-Token': /(?:^|;\s*)as_csrf=([^;]+)/.exec(globalThis.pendingCookie)?.[1]},
+    body: Buffer.from([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70])
+  });
+  const save = await request('/api/analyses', csrfOptions('POST', {
+    videoRef: upload.data.video.ref,
+    comment: 'Kun eksisterende kommentarfelt',
+    rotationRules: []
+  }, globalThis.pendingCookie));
+  assert.equal(save.response.status, 201);
+  assert.equal(save.data.analysis.status, 'Ny');
+  assert.equal(save.data.analysis.worksWell, '');
+  assert.equal(save.data.analysis.improve, '');
+  assert.equal(save.data.analysis.nextFocus, '');
+
+  const swimmerView = await request('/api/analyses', {headers: {Cookie: globalThis.swimmerCookie}});
+  assert.equal(swimmerView.response.status, 200);
+  const shown = swimmerView.data.analyses.find(a => a.ref === save.data.analysis.ref);
+  assert.ok(shown);
+  assert.equal(shown.comment, 'Kun eksisterende kommentarfelt');
+});
+
+test('swimmer read status transitions, archive and reopen are enforced by server', async () => {
+  const ref = globalThis.structuredAnalysisRef;
+  const before = await request('/api/analyses', {headers: {Cookie: globalThis.swimmerCookie}});
+  const own = before.data.analyses.find(a => a.ref === ref);
+  assert.equal(own.status, 'Ny');
+
+  const trainerArchiveAttempt = await request('/api/analyses/' + encodeURIComponent(ref) + '/archive',
+    csrfOptions('POST', null, globalThis.pendingCookie));
+  assert.equal(trainerArchiveAttempt.response.status, 403);
+
+  const opened = await request('/api/analyses/' + encodeURIComponent(ref) + '/open',
+    csrfOptions('POST', null, globalThis.swimmerCookie));
+  assert.equal(opened.response.status, 200);
+  assert.equal(opened.data.analysis.status, 'Set');
+
+  const archived = await request('/api/analyses/' + encodeURIComponent(ref) + '/archive',
+    csrfOptions('POST', null, globalThis.swimmerCookie));
+  assert.equal(archived.response.status, 200);
+  assert.equal(archived.data.analysis.status, 'Arkiveret');
+
+  const reopened = await request('/api/analyses/' + encodeURIComponent(ref) + '/open',
+    csrfOptions('POST', null, globalThis.swimmerCookie));
+  assert.equal(reopened.response.status, 200);
+  assert.equal(reopened.data.analysis.status, 'Set');
+
+  const trainerView = await request('/api/analyses', {headers: {Cookie: globalThis.pendingCookie}});
+  const trainerSeesStatus = trainerView.data.analyses.find(a => a.ref === ref);
+  assert.equal(trainerSeesStatus.status, 'Set');
+});
+
+test('swimmer cannot open or archive another swimmer analysis', async () => {
+  const db = JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8'));
+  const legacy = db.analyses.find(a => a.id === existingAnalysisId);
+  assert.ok(legacy);
+
+  const open = await request('/api/analyses/' + encodeURIComponent(legacy.ref) + '/open',
+    csrfOptions('POST', null, globalThis.swimmerCookie));
+  assert.equal(open.response.status, 403);
+
+  const archive = await request('/api/analyses/' + encodeURIComponent(legacy.ref) + '/archive',
+    csrfOptions('POST', null, globalThis.swimmerCookie));
+  assert.equal(archive.response.status, 403);
 });
 
 test('login brute-force protection rejects repeated failures', async () => {
@@ -359,9 +439,14 @@ test('frontend reset is gated by confirmed server save and preserves work on fai
   const finalize = fs.readFileSync(path.join(process.cwd(), 'server/finalize.mjs'), 'utf8');
   const index = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
   assert.match(finalize, /if\(!saved\.analysis\?\.ref\)throw/);
+  assert.match(finalize, /worksWell:analysis\.worksWell/);
+  assert.match(finalize, /nextFocus:analysis\.nextFocus/);
   assert.match(index, /if\(!result\?\.\s*saved\)throw/);
   assert.ok(index.indexOf("if(!result?.saved)throw") < index.indexOf("window.asResetAfterSave?.()"));
   assert.ok(index.indexOf("catch(e)") > index.indexOf("window.asResetAfterSave?.()"));
+  assert.match(index, /Det fungerer godt/);
+  assert.match(index, /Det kan forbedres/);
+  assert.match(index, /Fokus til næste træning/);
 });
 
 test('archive UI exposes title search, sorting, team/profile filtering and video cards', () => {
@@ -372,6 +457,9 @@ test('archive UI exposes title search, sorting, team/profile filtering and video
   assert.match(client, /video\.title/);
   assert.match(client, /video\.swimmerRef !== selectedPerson/);
   assert.match(client, /video\.team !== team/);
+  assert.match(client, /Læsestatus/);
+  assert.match(client, /Arkivér analyse/);
+  assert.match(client, /analysis\.status === 'Ny'/);
   assert.match(index, /Videotitel \(3-100 tegn\)/);
   assert.match(index, /accept="video\/mp4,video\/webm,video\/quicktime/);
 });

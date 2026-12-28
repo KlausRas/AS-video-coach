@@ -1,4 +1,4 @@
-// SWIM ANALYTICS v0.9.10
+// SWIM ANALYTICS v0.9.11
 // Client for the authenticated local backend.
 
 if (location.pathname === '/app') {
@@ -326,17 +326,45 @@ if (location.pathname === '/app') {
         'border:1px solid #d7d4cc;' +
         'border-radius:12px;padding:14px;margin:12px 0';
 
+      if (analysis.status === 'Ny') {
+        card.style.border = '3px solid #c62847';
+        card.style.background = '#fff4f6';
+      }
+
       const date = createElement(
         'strong',
         formatDate(analysis.createdAt)
       );
 
-      const comment = createElement(
+      const videoTitle = createElement(
         'p',
-        analysis.comment || 'Ingen kommentar'
+        'Video: ' + (analysis.videoTitle || 'Video uden titel')
       );
 
-      card.append(date, comment);
+      const status = createElement(
+        'p',
+        'Læsestatus: ' + (analysis.status || 'Ny')
+      );
+
+      card.append(date, videoTitle, status);
+
+      const feedback = [
+        ['Teknisk kommentar', analysis.comment],
+        ['Det fungerer godt', analysis.worksWell],
+        ['Det kan forbedres', analysis.improve],
+        ['Fokus til næste træning', analysis.nextFocus]
+      ].filter(([, value]) => value);
+
+      if (feedback.length) {
+        for (const [label, value] of feedback) {
+          const line = createElement('p');
+          const strong = createElement('strong', label + ': ');
+          line.append(strong, document.createTextNode(value));
+          card.append(line);
+        }
+      } else {
+        card.append(createElement('p', 'Ingen feedback registreret.'));
+      }
 
       if (analysis.hasImage) {
         const image = document.createElement('img');
@@ -363,6 +391,13 @@ if (location.pathname === '/app') {
 
       openButton.addEventListener('click', async () => {
         try {
+          if (me.role === 'swimmer') {
+            await api('/api/analyses/' + encodeURIComponent(analysis.ref) + '/open', {
+              method: 'POST'
+            });
+            await loadSaved();
+          }
+
           await loadArchive();
 
           const option = [...$('archive').options].find(
@@ -388,6 +423,33 @@ if (location.pathname === '/app') {
       });
 
       card.append(openButton);
+      if (me.role === 'swimmer') {
+        const archiveButton = createElement(
+          'button',
+          analysis.status === 'Arkiveret' ? 'Genåbn analyse' : 'Arkivér analyse'
+        );
+        archiveButton.type = 'button';
+        archiveButton.style.marginTop = '8px';
+        archiveButton.addEventListener('click', async () => {
+          try {
+            if (analysis.status === 'Arkiveret') {
+              await api('/api/analyses/' + encodeURIComponent(analysis.ref) + '/open', {
+                method: 'POST'
+              });
+              say('Analysen er genåbnet.');
+            } else {
+              await api('/api/analyses/' + encodeURIComponent(analysis.ref) + '/archive', {
+                method: 'POST'
+              });
+              say('Analysen er arkiveret.');
+            }
+            await loadSaved();
+          } catch (error) {
+            say(error.message);
+          }
+        });
+        card.append(archiveButton);
+      }
       host.append(card);
     }
   }
