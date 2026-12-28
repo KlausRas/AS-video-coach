@@ -127,6 +127,9 @@ for (const a of db.analyses) {
   if (typeof a.worksWell !== 'string') a.worksWell = '';
   if (typeof a.improve !== 'string') a.improve = '';
   if (typeof a.nextFocus !== 'string') a.nextFocus = '';
+  if (a.metrics !== undefined && (!a.metrics || typeof a.metrics !== 'object')) a.metrics = null;
+  if (!Array.isArray(a.strokes)) a.strokes = [];
+  if (!Array.isArray(a.events)) a.events = [];
 }
 persist();
 
@@ -193,11 +196,28 @@ function publicVideo(v) {
 
 function publicAnalysis(a) {
   const video = db.videos.find(v => v.id === a.videoId);
+  const swimmer = db.users.find(u => u.id === a.swimmerId);
+  const metrics = a.metrics && typeof a.metrics === 'object' ? {
+    cycles: Number.isFinite(a.metrics.cycles) ? a.metrics.cycles : null,
+    seconds: Number.isFinite(a.metrics.seconds) ? a.metrics.seconds : null,
+    distance: Number.isFinite(a.metrics.distance) ? a.metrics.distance : null,
+    rate: Number.isFinite(a.metrics.rate) ? a.metrics.rate : null,
+    length: Number.isFinite(a.metrics.length) ? a.metrics.length : null,
+    speed: Number.isFinite(a.metrics.speed) ? a.metrics.speed : null
+  } : null;
+  const strokes = Array.isArray(a.strokes) ? a.strokes.filter(Number.isFinite) : [];
+  const events = Array.isArray(a.events) ? a.events.filter(e =>
+    e && typeof e.type === 'string' && Number.isFinite(e.t)
+  ) : [];
+  const start = events.find(e => e.type === 'start');
+  const breakout = events.find(e => e.type === 'breakout');
+  const finish = events.find(e => e.type === 'finish');
   return {
     ref: a.ref,
     videoRef: video?.ref,
     videoTitle: video?.title || null,
-    swimmerRef: db.users.find(u => u.id === a.swimmerId)?.ref,
+    swimmerRef: swimmer?.ref,
+    swimmerName: swimmer?.name || null,
     comment: a.comment,
     worksWell: a.worksWell || '',
     improve: a.improve || '',
@@ -205,7 +225,11 @@ function publicAnalysis(a) {
     rotationRules: a.rotationRules,
     status: ['Ny', 'Set', 'Arkiveret'].includes(a.status) ? a.status : 'Ny',
     createdAt: a.createdAt,
-    hasImage: Boolean(a.imageFilename)
+    hasImage: Boolean(a.imageFilename),
+    measurements: metrics,
+    strokeCount: strokes.length,
+    breakoutTime: start && breakout ? breakout.t - start.t : null,
+    raceTime: start && finish ? finish.t - start.t : null
   };
 }
 
@@ -677,6 +701,15 @@ export function createServer() {
             return fail(res, 400, 'Invalid structured feedback');
           }
         }
+        if (x.measurements !== undefined && (!x.measurements || typeof x.measurements !== 'object')) {
+          return fail(res, 400, 'Invalid measurements');
+        }
+        if (x.strokes !== undefined && (!Array.isArray(x.strokes) || x.strokes.length > 10000)) {
+          return fail(res, 400, 'Invalid stroke data');
+        }
+        if (x.events !== undefined && (!Array.isArray(x.events) || x.events.length > 100)) {
+          return fail(res, 400, 'Invalid race events');
+        }
         if (!canViewVideo(u, video) || !video.swimmerId) return fail(res, 403, 'Approved trainers may only analyze swimmer videos');
         const swimmer = db.users.find(s => s.id === video.swimmerId);
         if (!swimmer) return fail(res, 400, 'Invalid swimmer');
@@ -691,6 +724,11 @@ export function createServer() {
           improve: typeof x.improve === 'string' ? x.improve.trim() : '',
           nextFocus: typeof x.nextFocus === 'string' ? x.nextFocus.trim() : '',
           rotationRules: Array.isArray(x.rotationRules) ? x.rotationRules.slice(0, 50) : [],
+          metrics: x.measurements && typeof x.measurements === 'object' ? x.measurements : null,
+          strokes: Array.isArray(x.strokes) ? x.strokes.filter(Number.isFinite).slice(0, 10000) : [],
+          events: Array.isArray(x.events) ? x.events.filter(e =>
+            e && typeof e.type === 'string' && Number.isFinite(e.t)
+          ).slice(0, 100) : [],
           status: 'Ny',
           createdAt: new Date().toISOString()
         };
@@ -719,6 +757,29 @@ export function createServer() {
         const u = auth(req, res);
         if (!u) return;
         return json(res, 200, {analyses: db.analyses.filter(a => canViewAnalysis(u, a)).map(publicAnalysis)});
+      }
+
+      if (req.method === 'POST' && route === '/api/analyses/compare') {
+        if (!requireSessionCsrf(req, res)) return;
+        const u = auth(req, res);
+        if (!u) return;
+        const x = JSON.parse((await body(req, 1024 * 1024)).toString());
+        const before = db.analyses.find(a => a.ref === x.beforeRef);
+        const after = db.analyses.find(a => a.ref === x.afterRef);
+        if (!before || !after) return fail(res, 404, 'Analysis not found');
+        if (!canViewAnalysis(u, before) || !canViewAnalysis(u, after)) {
+          return fail(res, 403, 'Access denied');
+        }
+        if (before.swimmerId !== after.swimmerId) {
+          return fail(res, 400, 'Analyses must belong to the same swimmer');
+        }
+        const beforePublic = publicAnalysis(before);
+        const afterPublic = publicAnalysis(after);
+        return json(res, 200, {
+          before: beforePublic,
+          after: afterPublic,
+          swimmerRef: beforePublic.swimmerRef
+        });
       }
 
       if (req.method === 'POST' && route.startsWith('/api/analyses/') && route.endsWith('/open')) {

@@ -27,7 +27,10 @@ window.addEventListener('swim:save-final',async event=>{
    improve:analysis.improve||'',
    nextFocus:analysis.nextFocus||'',
    image:analysis.image,
-   rotationRules:analysis.rotationRules||[]
+   rotationRules:analysis.rotationRules||[],
+   measurements:analysis.metrics||null,
+   strokes:Array.isArray(analysis.strokes)?analysis.strokes:[],
+   events:Array.isArray(analysis.events)?analysis.events:[]
   };
   const saved=await api('/api/analyses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!saved.analysis?.ref)throw Error('Serveren bekræftede ikke analysen');

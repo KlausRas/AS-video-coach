@@ -421,6 +421,127 @@ test('swimmer cannot open or archive another swimmer analysis', async () => {
   assert.equal(archive.response.status, 403);
 });
 
+test('server-backed comparison accepts two analyses from same swimmer and rejects mixed swimmers', async () => {
+  const beforeVideo = await request('/api/videos?swimmerRef=' + encodeURIComponent(globalThis.swimmerRef)
+    + '&title=' + encodeURIComponent('Fiktiv crawl A'), {
+    method: 'POST',
+    headers: {'Content-Type': 'video/mp4', Cookie: globalThis.pendingCookie,
+      'X-CSRF-Token': /(?:^|;\s*)as_csrf=([^;]+)/.exec(globalThis.pendingCookie)?.[1]},
+    body: Buffer.from([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70])
+  });
+  const afterVideo = await request('/api/videos?swimmerRef=' + encodeURIComponent(globalThis.swimmerRef)
+    + '&title=' + encodeURIComponent('Fiktiv crawl B'), {
+    method: 'POST',
+    headers: {'Content-Type': 'video/mp4', Cookie: globalThis.pendingCookie,
+      'X-CSRF-Token': /(?:^|;\s*)as_csrf=([^;]+)/.exec(globalThis.pendingCookie)?.[1]},
+    body: Buffer.from([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70])
+  });
+  assert.equal(beforeVideo.response.status, 201);
+  assert.equal(afterVideo.response.status, 201);
+
+  const beforeSave = await request('/api/analyses', csrfOptions('POST', {
+    videoRef: beforeVideo.data.video.ref,
+    comment: 'Før-kommentar',
+    worksWell: 'Stabil venstre arm.',
+    improve: '',
+    nextFocus: 'Før træning',
+    rotationRules: [],
+    measurements: {cycles: 20, seconds: 10, distance: 25, rate: 120, length: 1.25, speed: 2.5},
+    strokes: [1, 2, 3],
+    events: [{type: 'start', t: 0}, {type: 'breakout', t: 3.2}, {type: 'finish', t: 28}]
+  }, globalThis.pendingCookie));
+  const afterSave = await request('/api/analyses', csrfOptions('POST', {
+    videoRef: afterVideo.data.video.ref,
+    comment: 'Efter-kommentar',
+    worksWell: '',
+    improve: 'Højere tempo i vendingen.',
+    nextFocus: '',
+    rotationRules: [],
+    measurements: {cycles: 18, seconds: 9, distance: 25, rate: 120, length: 1.39, speed: 2.78},
+    strokes: [1, 2, 3, 4],
+    events: [{type: 'start', t: 0}, {type: 'breakout', t: 2.8}, {type: 'finish', t: 25}]
+  }, globalThis.pendingCookie));
+  assert.equal(beforeSave.response.status, 201);
+  assert.equal(afterSave.response.status, 201);
+  globalThis.beforeCompareRef = beforeSave.data.analysis.ref;
+  globalThis.afterCompareRef = afterSave.data.analysis.ref;
+
+  const compare = await request('/api/analyses/compare', csrfOptions('POST', {
+    beforeRef: beforeSave.data.analysis.ref,
+    afterRef: afterSave.data.analysis.ref
+  }, globalThis.pendingCookie));
+  assert.equal(compare.response.status, 200);
+  assert.equal(compare.data.before.swimmerRef, compare.data.after.swimmerRef);
+  assert.equal(compare.data.before.measurements.rate, 120);
+  assert.equal(compare.data.after.measurements.length, 1.39);
+  assert.equal(compare.data.before.breakoutTime, 3.2);
+  assert.equal(compare.data.after.raceTime, 25);
+  assert.equal(compare.data.before.swimmerName, 'Emma N.');
+  assert.equal(compare.data.before.id, undefined);
+  assert.equal(compare.data.after.id, undefined);
+
+  const otherSwimmer = await request('/api/register', jsonOptions('POST', {
+    first: 'Anna',
+    initial: 'K',
+    username: 'anna_compare',
+    password: 'fiktiv-anden-adgangskode',
+    role: 'swimmer',
+    team: 'AS2'
+  }));
+  assert.equal(otherSwimmer.response.status, 201);
+  const otherLogin = await request('/api/login', jsonOptions('POST', {
+    username: 'anna_compare',
+    password: 'fiktiv-anden-adgangskode'
+  }));
+  const otherRef = otherSwimmer.data.profile.ref;
+  const otherCookie = cookieHeader(otherLogin.response);
+
+  const otherVideo = await request('/api/videos?swimmerRef=' + encodeURIComponent(otherRef), {
+    method: 'POST',
+    headers: {'Content-Type': 'video/mp4', Cookie: otherCookie,
+      'X-CSRF-Token': /(?:^|;\s*)as_csrf=([^;]+)/.exec(otherCookie)?.[1]},
+    body: Buffer.from([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70])
+  });
+  assert.equal(otherVideo.response.status, 201);
+
+  const db = JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8'));
+  const legacyRef = db.analyses.find(a => a.id === existingAnalysisId)?.ref;
+  const mixed = await request('/api/analyses/compare', csrfOptions('POST', {
+    beforeRef: beforeSave.data.analysis.ref,
+    afterRef: legacyRef
+  }, globalThis.pendingCookie));
+  assert.equal(mixed.response.status, 400);
+});
+
+test('comparison enforces swimmer ownership and pending trainer access', async () => {
+  const swimmerCompare = await request('/api/analyses/compare', csrfOptions('POST', {
+    beforeRef: globalThis.beforeCompareRef,
+    afterRef: globalThis.afterCompareRef
+  }, globalThis.swimmerCookie));
+  assert.equal(swimmerCompare.response.status, 200);
+
+  const pending = await request('/api/register', jsonOptions('POST', {
+    first: 'Nina',
+    initial: 'P',
+    username: 'nina_pending',
+    password: 'fiktiv-afventende-kode',
+    role: 'trainer',
+    team: 'AS3'
+  }));
+  assert.equal(pending.response.status, 201);
+  const pendingLogin = await request('/api/login', jsonOptions('POST', {
+    username: 'nina_pending',
+    password: 'fiktiv-afventende-kode'
+  }));
+  assert.equal(pendingLogin.response.status, 200);
+  const pendingCookie = cookieHeader(pendingLogin.response);
+  const denied = await request('/api/analyses/compare', csrfOptions('POST', {
+    beforeRef: globalThis.beforeCompareRef,
+    afterRef: globalThis.afterCompareRef
+  }, pendingCookie));
+  assert.equal(denied.response.status, 403);
+});
+
 test('login brute-force protection rejects repeated failures', async () => {
   for (let i = 0; i < 5; i++) {
     await request('/api/login', jsonOptions('POST', {
@@ -462,6 +583,26 @@ test('archive UI exposes title search, sorting, team/profile filtering and video
   assert.match(client, /analysis\.status === 'Ny'/);
   assert.match(index, /Videotitel \(3-100 tegn\)/);
   assert.match(index, /accept="video\/mp4,video\/webm,video\/quicktime/);
+});
+
+test('comparison UI preserves independent image adjustments and displays feedback and measurements', () => {
+  const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
+  const finalize = fs.readFileSync(path.join(process.cwd(), 'server/finalize.mjs'), 'utf8');
+  assert.match(client, /Sammenlign gemte analyser/);
+  assert.match(client, /compareBefore/);
+  assert.match(client, /compareAfter/);
+  assert.match(client, /Før\/efter-skyder/);
+  assert.match(client, /compare-overlay/);
+  assert.match(client, /Nulstil zoom og position/);
+  assert.match(client, /state\.mode/);
+  assert.match(client, /state\.before/);
+  assert.match(client, /state\.after/);
+  assert.match(client, /Det fungerer godt/);
+  assert.match(client, /Tagfrekvens/);
+  assert.match(client, /Antal registrerede tag/);
+  assert.match(client, /Ikke sammenlignelig/);
+  assert.match(finalize, /measurements:analysis\.metrics/);
+  assert.match(finalize, /strokes:Array\.isArray/);
 });
 
 test.after(async () => {
