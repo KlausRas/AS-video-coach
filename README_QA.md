@@ -19,11 +19,24 @@ Alle testprocesser bruger en ny midlertidig mappe via `AS_DATA_DIR`. `server/pri
 
 ## Automatisk Pull Request-QA
 
-Pull Requests mod `develop-v0.9.13` starter den samlede `npm run qa`-pakke ved oprettelse, nye commits, genåbning og klar til review. Pakken kører Node.js-, API-, sikkerheds- og regressionstests samt Playwright Chromium og WebKit. Workflowet tester og rapporterer PR'ens aktuelle head-commit. Resultatet vises i en opdateret PR-kommentar og workflowets joboversigt; rapport, logs, screenshots og traces uploades som artifact. Fejlede eller ikke-gennemførte tests giver en fejlet kontrol.
+Pull Requests mod `develop-v0.9.13` eller `main` starter den samlede `npm run qa`-pakke ved oprettelse, nye commits, genåbning og klar til review. Pakken kører Node.js-, API-, sikkerheds- og regressionstests samt Playwright Chromium og WebKit. Workflowet checker PR'ens aktuelle head-commit ud og tester dermed PR-koden, ikke blot målgrenen. Resultatet vises i en opdateret PR-kommentar og workflowets joboversigt; rapport, logs, screenshots og traces uploades som artifact. Fejlede eller ikke-gennemførte tests giver en fejlet kontrol.
 
-Workflowet vedligeholdes på `develop-v0.9.13`. Standardgrenen `main` beholder workflowet **SWIM QA – Manuel test**, som fortsat kan startes fra GitHub Actions. Der kræves ingen ændring af standardgrenen for at aktivere PR-triggeren.
+Workflowet **SWIM QA – Manuel test** er fortsat tilgængeligt fra GitHub Actions og kan startes manuelt med en valgt testgren.
 
-For at kræve QA før merge skal en repository-administrator konfigurere branch protection eller et ruleset for `develop-v0.9.13` med statuskontrollen **Automated QA and regression suite** fra workflowet **SWIM QA** som required check. Vælg kontrollen fra en vellykket kørsel af dette workflow, så en forældet check med et forkert navn ikke blokerer merges.
+### Kør QA på den allerede åbne release-PR #25
+
+Når ændringen af workflowet er landet på `main`, udløses QA for PR #25 ved en ny commit på PR'ens head-gren `develop-v0.9.13`. Hvis der ikke er andre ændringer, kan du fra en checkout af den gren lave og pushe en tom commit:
+
+```bash
+git switch develop-v0.9.13
+git pull
+git commit --allow-empty -m "Trigger SWIM QA for PR #25"
+git push
+```
+
+Pushen udløser PR'ens `synchronize`-event. Workflowet tester den nye head-commit på PR #25, opdaterer QA-kommentaren og uploader de sædvanlige artifacts. Alternativt kan **SWIM QA – Manuel test** startes med `develop-v0.9.13`, men PR-triggeren rapporterer resultatet direkte på PR'en.
+
+For at kræve QA før merge skal en repository-administrator konfigurere branch protection eller et ruleset for målgrenen med statuskontrollen **Automated QA and regression suite** fra workflowet **SWIM QA** som required check. Vælg kontrollen fra en vellykket kørsel af dette workflow, så en forældet check med et forkert navn ikke blokerer merges.
 
 ## Individuelle checks
 
