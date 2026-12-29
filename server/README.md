@@ -1,6 +1,6 @@
-# Lokal backend-prototype (ikke produktionsklar)
+# Backend-prototype (ikke produktionsklar)
 
-Denne backend er til SWIM ANALYTICS v1.0.0-beta.1, men må fortsat kun køres lokalt med fiktive data. GitHub Pages kan ikke starte eller hoste denne Node.js-server.
+Denne backend er til SWIM ANALYTICS v1.0.0-beta.1 og må kun bruges med fiktive data. GitHub Pages kan ikke starte eller hoste denne Node.js-server.
 
 Denne Node.js-server bruger kun indbyggede moduler:
 - Fælles profiloprettelse for svømmere og trænere med brugernavn og scrypt-hash.
@@ -9,12 +9,20 @@ Denne Node.js-server bruger kun indbyggede moduler:
 - Privat lokal videolagring, serverautorisation, metadata og analyseskrivning.
 - Migration med backup, stabile interne UUID'er og tilknytning af data.
 
-## Start (kun på egen computer)
+## Lokal start
 
 1. Installer Node.js 22+.
 2. Sæt miljøvariablen `AS_CHIEF_PASSWORD` til en unik adgangskode på mindst 16 tegn.
 3. Kør `node server/server.mjs` fra projektmappen.
-4. API kører kun på `http://127.0.0.1:8787`.
+4. Uden `PORT` lytter API'et lokalt på `http://127.0.0.1:8787`.
+
+## Render Free (kun fiktive testdata)
+
+Render angiver `PORT` ved deployment; serveren bruger den port og lytter på `0.0.0.0`. Sæt `AS_SECURE_COOKIE=1`, så sessions- og CSRF-cookies får `Secure`-flaget via Render HTTPS. Uden denne værdi bevares lokal udvikling uden `Secure`-cookies.
+
+Konfigurer `AS_BOOTSTRAP_TOKEN` som en hemmelig miljøvariabel i Render-dashboardet. Generér en unik, tilfældig værdi lokalt (for eksempel `openssl rand -hex 32`), og indsæt den direkte i dashboardets secret-felt. Læg aldrig tokenet i repositoryet, kildekode, URL'er eller logs. Fjern miljøvariablen, når den første træner er godkendt.
+
+Render Free har ikke permanent lokal fillagring; databasen og uploadede filer kan forsvinde ved genstart eller redeploy. Brug kun fiktive testprofiler og syntetiske eller frie testvideoer. **Ingen rigtige svømmere eller private videoer må bruges i dette miljø.** Render Free-deployment er ikke produktionshosting.
 
 API'en har **ikke** endnu en fuldt integreret login- og uploadskærm. `index.html` er stadig den lokale videoanalyseprototype. API'et er et separat udviklingsgrundlag, som skal forbindes med frontend i næste sprint.
 
@@ -30,7 +38,7 @@ API'en har **ikke** endnu en fuldt integreret login- og uploadskærm. `index.htm
 
 ## Før rigtig brug: Vigtige mangler
 
-**Må ikke deployeres som produktionssystem eller eksponeres på internettet.** Der mangler bl.a.:
+**Må ikke bruges som produktionssystem.** Et Render Free-deployment er offentligt tilgængeligt og må kun bruges med fiktive testdata. Der mangler bl.a.:
 - Rigtig database med transaktioner og sikker migrations-/backupstrategi. JSON-filen er kun til udvikling.
 - HTTPS via korrekt konfigureret reverse proxy, CSRF-beskyttelse, stærkere sessionhåndtering og MFA for trænere.
 - Revisionsspor, rate limiting på tværs af instanser og sikker recovery af adgangskoder.

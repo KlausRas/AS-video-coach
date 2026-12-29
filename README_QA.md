@@ -27,7 +27,7 @@ CI bruger den officielle Playwright-container `v1.66.1-noble`, der indeholder Ch
 
 Fejler browserforberedelsen, rapporteres en miljøfejl og ikke-gennemførte tests, workflowet fejler, og tilgængelige installations- og browserlogs uploades. Hvis selve containeren ikke kan startes, vises fejlen i Actions' joblog; rapport- og uploadtrin kan da ikke køre.
 
-For at kræve QA før merge skal en repository-administrator konfigurere branch protection eller et ruleset for `develop-v0.9.13` med statuskontrollen **Automated QA and regression suite** fra workflowet **SWIM QA** som required check. Vælg kontrollen fra en vellykket kørsel af dette workflow, så en forældet check med et forkert navn ikke blokerer merges.
+For at kræve QA før merge skal en repository-administrator konfigurere branch protection eller et ruleset for målgrenen med statuskontrollen **Automated QA and regression suite** fra workflowet **SWIM QA** som required check. Vælg kontrollen fra en vellykket kørsel af dette workflow, så en forældet check med et forkert navn ikke blokerer merges.
 
 ## Individuelle checks
 
