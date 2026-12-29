@@ -6,7 +6,10 @@ import {fileURLToPath} from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const resultsDir = path.join(root, 'qa-results');
 const personaDir = path.join(resultsDir, 'review-board', 'personas');
+const screenshotDir = path.join(resultsDir, 'screenshots');
 fs.mkdirSync(personaDir, {recursive: true});
+fs.rmSync(screenshotDir, {recursive: true, force: true});
+fs.mkdirSync(screenshotDir, {recursive: true});
 
 function readJson(filename) {
   try {
@@ -172,6 +175,29 @@ if (Array.isArray(playwright?.suites)) {
   for (const suite of playwright.suites) visit(suite);
 }
 
+let screenshotCount = 0;
+function safeFilename(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'screenshot';
+}
+for (const test of browserTests) {
+  test.attachments = test.attachments.map((attachment, index) => {
+    if (attachment.contentType !== 'image/png' || typeof attachment.body !== 'string') return attachment;
+    const filename = [
+      safeFilename(test.project),
+      safeFilename(test.name),
+      safeFilename(path.basename(attachment.name, '.png')),
+      index + 1
+    ].join('-') + '.png';
+    const image = Buffer.from(attachment.body, 'base64');
+    if (image.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+      throw new Error(`Screenshot attachment is not a PNG: ${attachment.name}`);
+    }
+    fs.writeFileSync(path.join(screenshotDir, filename), image);
+    screenshotCount += 1;
+    return {...attachment, path: `screenshots/${filename}`};
+  });
+}
+
 const nodeLog = readText('node-tests.json');
 const nodeTests = [];
 for (const line of nodeLog.split(/\r?\n/)) {
@@ -296,7 +322,7 @@ for (const [index, persona] of personas.entries()) {
     '',
     '- [Playwright JSON](../../playwright.json), [Node-tests](../../node-tests.json), [QA-log](../../qa-run.log).',
     ...(screenshots.length
-      ? screenshots.map(file => `- Screenshot, ${file.name}: \`${file.path || 'sti ikke oplyst i Playwright-resultatet'}\`.`)
+      ? screenshots.map(file => `- Screenshot, ${file.name}: [${file.path}](../../${file.path}).`)
       : ['- Ingen relevante screenshots blev registreret for dette perspektiv.']),
     '',
     '### Ikke evalueret af de tilknyttede forløb',
@@ -392,7 +418,8 @@ const report = [
   '## Artifact-indhold',
   '',
   '- Individuelle perspektivrapporter: `review-board/personas/`.',
-  '- Playwright screenshots/traces: `test-results/`.',
+  `- Playwright screenshots: \`screenshots/\` (${screenshotCount} PNG-filer).`,
+  '- Playwright-råresultater: `playwright.json`.',
   '- Browserresultater: `playwright.json`; Node-resultater: `node-tests.json`.',
   '- Test-, server- og browserlogs ligger under `qa-results/`.',
   '- Tests uden resultat markeres ikke som bestået.',
@@ -405,6 +432,7 @@ fs.writeFileSync(path.join(resultsDir, 'review-board', 'summary.json'), JSON.str
   browser: {passed: browserPassed, failed: browserFailed, incomplete: incompleteBrowser.length, projects: [...projects].sort()},
   node: nodeCounts,
   personaCount: personas.length,
+  screenshotCount,
   missingEvidence,
   confirmedFailures: failures
 }, null, 2));

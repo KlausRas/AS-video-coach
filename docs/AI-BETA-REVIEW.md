@@ -8,7 +8,7 @@ The workflow has a 15-minute job limit, bounded install/browser/QA steps, verifi
 
 ## Artifacts and evidence
 
-The run uploads `SWIM_ANALYTICS_BETA_EXPERT_REVIEW_REPORT.md`, ten separate perspective reports under `review-board/personas/`, Playwright JSON, test/server logs, screenshots, and failure traces. Screenshots are captured from actual browser states for the trainer workflow, saved feedback, and portal/dashboard at 320, 375, 768, and 1440 pixels in Chromium and WebKit.
+The run uploads `SWIM_ANALYTICS_BETA_EXPERT_REVIEW_REPORT.md`, ten separate perspective reports under `review-board/personas/`, Playwright JSON, test/server logs, PNG screenshots under `screenshots/`, and failure traces. The perspective reports link to their screenshots. Screenshots are captured from actual browser states for the trainer workflow, saved feedback, and portal/dashboard at 320, 375, 768, and 1440 pixels in Chromium and WebKit.
 
 Each report is generated from actual test results. Passed, failed, skipped, missing, and not-run tests are distinguished; the workflow fails when QA, browser preparation, report generation, or coverage completeness fails. A test is not treated as passed merely because its UI control exists.
 

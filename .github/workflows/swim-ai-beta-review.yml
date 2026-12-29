@@ -123,6 +123,7 @@ jobs:
             const summary = JSON.parse(fs.readFileSync('qa-results/review-board/summary.json', 'utf8'));
             const report = fs.readFileSync('qa-results/SWIM_ANALYTICS_BETA_EXPERT_REVIEW_REPORT.md', 'utf8');
             if (summary.personaCount !== 10) throw new Error('The report must contain all ten perspectives.');
+            if (summary.screenshotCount < 1) throw new Error('No screenshot PNGs were generated for the artifact.');
             if (process.env.QA_OUTCOME !== 'success' || process.env.BROWSER_OUTCOME !== 'success') {
               throw new Error('QA or browser preparation did not complete successfully.');
             }
