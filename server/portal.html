@@ -22,11 +22,38 @@
     small{color:#d2e2eb}
     @media(max-width:480px){body{padding:8px}main{padding:0}section{padding:12px;margin:9px 0;border-radius:10px}button{width:100%}}
   </style>
+  <style id="sa-visual-identity">
+    :root{--as-blue:#005088;--as-red:#e83038;--as-navy:#071d49;--as-light-blue:#eaf4ff;--as-border:#cbd8e7;--as-muted:#52627a;--as-radius:14px;--as-shadow:0 8px 28px rgba(7,29,73,.08)}
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    body{padding:0;background:#fff;color:var(--as-navy);font:16px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    .sa-topbar{position:relative;background:var(--as-blue);color:#fff;min-height:72px;padding:12px 24px;overflow:hidden}
+    .sa-topbar:after{content:"";position:absolute;left:-2%;right:-2%;bottom:-14px;height:22px;background:#fff;border-top:4px solid var(--as-red);border-radius:50% 50% 0 0/70% 70% 0 0}
+    .sa-topbar-inner{width:min(1180px,100%);margin:auto;display:flex;align-items:center;gap:16px}
+    .sa-topbar strong{font-size:21px;letter-spacing:.02em;color:#fff}
+    .sa-topbar img{width:46px;height:46px;object-fit:cover;border-radius:50%;margin-left:auto}
+    main{width:min(960px,100%);padding:36px 20px 56px}
+    .portal-intro{margin-bottom:22px}
+    .portal-intro h1{font-size:clamp(25px,4vw,32px);line-height:1.15;margin:0 0 8px;color:var(--as-navy)}
+    .portal-intro p{margin:0;color:var(--as-muted)}
+    .auth-grid{align-items:start;gap:18px}
+    section{background:#fff;color:var(--as-navy);padding:24px;border:1px solid var(--as-border);border-radius:var(--as-radius);box-shadow:var(--as-shadow)}
+    section h2{font-size:21px;margin:0 0 18px;color:var(--as-navy)}
+    label{font-size:14px;font-weight:650;color:var(--as-navy);margin:14px 0}
+    input,select{margin-top:7px;padding:11px 13px;border:1px solid var(--as-border);border-radius:10px;background:#fff;color:var(--as-navy)}
+    input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #78b7ff;outline-offset:2px}
+    button{width:100%;margin:8px 0 0;padding:12px 18px;border:1px solid var(--as-blue);border-radius:11px;background:var(--as-blue);color:white;min-height:48px;font-weight:750;transition:background .15s,transform .15s}
+    button:hover{background:#063f8c}button:active{transform:translateY(1px)}
+    #register button{margin-top:14px}
+    #output{margin:18px 0 0;color:var(--as-navy);background:var(--as-light-blue);border:1px solid var(--as-border);border-radius:10px}
+    @media(max-width:700px){.sa-topbar{padding:10px 16px;min-height:64px}.sa-topbar strong{font-size:19px}.sa-topbar img{width:42px;height:42px}main{padding:28px 14px 36px}.auth-grid{grid-template-columns:1fr}section{padding:18px}.portal-intro{margin-bottom:16px}}
+    @media(prefers-reduced-motion:reduce){button{transition:none}}
+  </style>
 </head>
 <body>
+<header class="sa-topbar"><div class="sa-topbar-inner"><strong>SWIM ANALYTICS</strong><img src="/aalborg-svoemmeklub-logo.jpg" alt="Aalborg Svømmeklub"></div></header>
 <main>
-  <h1>AS SWIM ANALYTICS v0.9.13</h1>
-  <p>Brug kun fiktive testpersoner og testdata.</p>
+  <div class="portal-intro"><h1>Log ind eller opret profil</h1><p>Brug kun fiktive testpersoner og testdata.</p></div>
 
   <div class="auth-grid">
   <section>
@@ -48,7 +75,7 @@
         <option value="swimmer">Svømmer</option>
         <option value="trainer">Træner</option>
       </select></label>
-      <label id="trainerInviteLabel">Beta invitationskode for træner<input name="trainerInviteCode" type="password" autocomplete="off" maxlength="128"></label>
+      <label id="trainerInviteLabel" hidden>Beta-invitationskode for træner<input name="trainerInviteCode" type="password" autocomplete="off" maxlength="128"></label>
       <label>Hold<select name="team" required>
         <option>AS1</option><option>AS2</option><option>AS3</option><option>AS4</option>
       </select></label>
@@ -63,6 +90,11 @@
 (()=>{
   const $=id=>document.getElementById(id);
   const out=value=>$('output').textContent=typeof value==='string'?value:JSON.stringify(value,null,2);
+  const role=$('register').elements.namedItem('role');
+  const trainerInviteLabel=$('trainerInviteLabel');
+  const syncRoleFields=()=>{trainerInviteLabel.hidden=role.value!=='trainer'};
+  role.addEventListener('change',syncRoleFields);
+  syncRoleFields();
   async function call(route,method='GET',payload){
     const match=/(?:^|;\s*)as_csrf=([^;]+)/.exec(document.cookie);
     const csrf=match?decodeURIComponent(match[1]):'';

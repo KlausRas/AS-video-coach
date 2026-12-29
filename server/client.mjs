@@ -103,26 +103,80 @@ if (location.pathname === '/app') {
     const swimmer = swimmers.find(item => item.ref === activeSwimmerRef);
     const video = archiveVideos.find(item => item.ref === videoId);
     const analysis = window.asLatestAnalysis?.();
+    const metrics = analysis?.metrics;
+    const strokes = Array.isArray(analysis?.strokes) ? analysis.strokes : [];
+    const events = Array.isArray(analysis?.events) ? analysis.events : [];
+    const tagCount = strokes.length;
+    const averageTagFrequency = tagCount >= 2
+      ? (tagCount - 1) * 60 / (strokes[tagCount - 1] - strokes[0])
+      : null;
     const fields = [
       ['Svømmer', swimmer?.name || personSelect.options[personSelect.selectedIndex]?.text || 'Ikke valgt'],
       ['Hold', swimmer?.team || 'Ikke angivet'],
       ['Video', video?.title || 'Ikke valgt'],
       ['Videodato', video ? formatDate(video.createdAt) : 'Ikke angivet'],
-      ['Kommentar', analysis?.comment || 'Ingen teknisk kommentar'],
-      ['Det fungerer godt', analysis?.worksWell || 'Ikke angivet'],
-      ['Forbedringsområder', analysis?.improve || 'Ikke angivet'],
-      ['Fokus', analysis?.nextFocus || 'Ikke angivet'],
-      ['Målinger', analysis?.metrics ? JSON.stringify(analysis.metrics) : 'Ingen målinger'],
-      ['Markeringer', String(analysis?.markCount || 0)],
-      ['Stilbilleder', String(analysis?.frames?.length || (analysis ? 1 : 0))],
+      ['Tag', tagCount ? `${tagCount} registreringer` : 'Ingen tag'],
+      ['Tagfrekvens', metrics?.rate !== undefined
+        ? `${metrics.rate.toFixed(2)} cyklusser/min`
+        : averageTagFrequency !== null && Number.isFinite(averageTagFrequency)
+          ? `${averageTagFrequency.toFixed(2)} cyklusser/min`
+          : 'Ikke målt'],
+      ['Taglængde', metrics?.length !== null && metrics?.length !== undefined
+        ? `${metrics.length.toFixed(2)} m/cyklus` : 'Ikke målt'],
+      ['Hastighed', metrics?.speed !== null && metrics?.speed !== undefined
+        ? `${metrics.speed.toFixed(2)} m/s` : 'Ikke målt'],
+      ['Start', events.find(event => event.type === 'start') ? `${events.find(event => event.type === 'start').t.toFixed(2)} s` : 'Ikke registreret'],
+      ['Breakout', events.find(event => event.type === 'breakout') ? `${events.find(event => event.type === 'breakout').t.toFixed(2)} s` : 'Ikke registreret'],
+      ['Vendinger', events.filter(event => event.type === 'turn').map(event => `${event.t.toFixed(2)} s`).join(', ') || 'Ingen'],
+      ['Indslag', events.find(event => event.type === 'finish') ? `${events.find(event => event.type === 'finish').t.toFixed(2)} s` : 'Ikke registreret'],
+      ['Markeringer', String((analysis?.frames || []).reduce((sum, frame) => sum + (frame.marks?.length || 0), 0))],
+      ['Stilbilleder', String(analysis?.frames?.length || 0)],
       ['Sammenligninger', String(analysis?.comparisons?.length || 0)],
-      ['Samlet trænerkommentar', analysis?.overallComment || 'Ingen samlet kommentar']
+      ['Samlet trænerbemærkning', analysis?.overallComment || 'Ingen samlet kommentar']
     ];
     const dl = document.createElement('dl');
     for (const [label, value] of fields) {
       dl.append(createElement('dt', label), createElement('dd', value));
     }
     host.replaceChildren(dl);
+    if (Array.isArray(analysis?.frames)) {
+      const heading = createElement('h3', 'Stilbilleder');
+      host.append(heading);
+      const grid = createElement('div', undefined, 'analysis-card-grid');
+      analysis.frames.forEach((frame, index) => {
+        const card = createElement('article', undefined, 'analysis-card');
+        if (frame.image) {
+          const image = document.createElement('img');
+          image.src = frame.image;
+          image.alt = `Stilbillede ${index + 1}`;
+          card.append(image);
+        }
+        const body = createElement('div', undefined, 'analysis-card-body');
+        body.append(
+          createElement('h4', `Stilbillede ${index + 1}${frame.time !== null ? ` · ${Number(frame.time).toFixed(2)} s` : ''}`),
+          createElement('p', frame.comment || 'Ingen individuel kommentar'),
+          createElement('p', `Markeringer: ${frame.marks?.length || 0} · Vinkelmålinger: ${(frame.marks || []).filter(mark => mark.kind === 'angle').length}`)
+        );
+        card.append(body);
+        grid.append(card);
+      });
+      host.append(grid);
+    }
+    if (Array.isArray(analysis?.comparisons) && analysis.comparisons.length) {
+      host.append(createElement('h3', 'Sammenligninger'));
+      const grid = createElement('div', undefined, 'analysis-card-grid');
+      analysis.comparisons.forEach((comparison, index) => {
+        const card = createElement('article', undefined, 'analysis-card');
+        const body = createElement('div', undefined, 'analysis-card-body');
+        body.append(
+          createElement('h4', `Sammenligning ${index + 1}`),
+          createElement('p', comparison.comment || 'Ingen sammenligningskommentar')
+        );
+        card.append(body);
+        grid.append(card);
+      });
+      host.append(grid);
+    }
   }
 
   function trainerWorkflowStorageKey() {
@@ -179,6 +233,26 @@ if (location.pathname === '/app') {
     if (step === 6) completedTrainerSteps.add(5);
 
     trainerWorkflowStep = step;
+    document.body.classList.add('sa-trainer', `sa-trainer-step-${step}`);
+    for (let index = 1; index <= 6; index++) {
+      if (index !== step) document.body.classList.remove(`sa-trainer-step-${index}`);
+    }
+    const floating = $('trainerFloatingNav');
+    if (floating) {
+      floating.hidden = false;
+      const next = $('trainerFloatingNavNext');
+      const back = $('trainerFloatingNavBack');
+      const labels = {
+        1: 'Vælg svømmer',
+        2: 'Gem og gå videre til svømmedata',
+        3: 'Gem og gå videre til stilbilleder',
+        4: 'Gem og gå videre til sammenligning',
+        5: 'Gennemse samlet analyse',
+        6: 'Afslut og gem analyse'
+      };
+      if (next) next.textContent = labels[step];
+      if (back) back.hidden = step === 1;
+    }
     const ids = [
       'accountPanel', 'videoChoiceSection', 'uploadSection',
       'videoSection', 'drawSection', 'measureSection',
@@ -192,6 +266,7 @@ if (location.pathname === '/app') {
 
     if (step === 1) {
       $('accountPanel').hidden = false;
+      if ($('accountHeading')) $('accountHeading').textContent = 'Vælg svømmer';
       $('swimmerChooser').hidden = false;
       $('archiveControls').hidden = true;
       $('videoCards').hidden = true;
@@ -201,6 +276,8 @@ if (location.pathname === '/app') {
     }
     if (step === 2) {
       $('accountPanel').hidden = false;
+      if ($('accountHeading')) $('accountHeading').textContent =
+        `Aktuel svømmer: ${currentSwimmerName()}`;
       $('swimmerChooser').hidden = true;
       $('archiveControls').hidden = false;
       $('videoCards').hidden = false;
@@ -224,9 +301,9 @@ if (location.pathname === '/app') {
       $('drawingTools').hidden = false;
     }
     if (step === 5) {
-      $('legacyAnalysisCompare').hidden = false;
-      ensureComparisonUI?.();
-      if ($('trainerAnalysisCompare')) $('trainerAnalysisCompare').hidden = false;
+      const comparison = ensureComparisonUI?.();
+      comparison?.refreshComparisonOptions?.();
+      if (comparison) comparison.hidden = false;
     }
     if (step === 6) {
       $('saveStep').hidden = false;
@@ -459,6 +536,11 @@ if (location.pathname === '/app') {
   function renderSaved() {
     const host = $('savedAnalyses');
     host.replaceChildren();
+    const statusLabel = status => ({
+      Ny: 'NY',
+      Set: 'Set',
+      Arkiveret: 'Arkiveret'
+    })[status] || 'Ukendt';
     const selected = me.role === 'swimmer' ? me.ref : $('person').value;
     const rows = savedAnalyses
       .filter(analysis => analysis.swimmerRef === selected)
@@ -493,6 +575,9 @@ if (location.pathname === '/app') {
         try {
           const result = await api('/api/analyses/' + encodeURIComponent(analysis.ref) + '/open', {method: 'POST'});
           Object.assign(analysis, result.analysis);
+          const newCount = savedAnalyses.filter(item => item.status === 'Ny').length;
+          const homeCount = $('swimmerNewAnalysisCount');
+          if (homeCount) homeCount.textContent = `${newCount} nye analyser fra træneren.`;
         } catch (error) {
           say(error.message);
           return;
@@ -502,7 +587,34 @@ if (location.pathname === '/app') {
       host.replaceChildren();
       const detail = createElement('article', undefined, 'analysis-detail');
       detail.append(createElement('h3', analysis.videoTitle || 'Analyse'));
-      detail.append(createElement('p', `Analysetdato: ${formatDate(analysis.createdAt)} · Træner: ${analysis.trainerName || 'Ukendt træner'} · Status: ${analysis.status || 'Ny'}`));
+      detail.append(createElement('p', `Analysetdato: ${formatDate(analysis.createdAt)} · Træner: ${analysis.trainerName || 'Ukendt træner'} · Status: ${statusLabel(analysis.status)}`, 'analysis-detail-status'));
+      if (analysis.videoRef) {
+        const video = document.createElement('video');
+        video.className = 'analysis-detail-video';
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        video.src = '/api/videos/' + encodeURIComponent(analysis.videoRef) + '/file';
+        video.setAttribute('aria-label', 'Video til trænerens analyse');
+        detail.append(video);
+      }
+      const measurements = analysis.measurements || {};
+      const metricCards = [
+        ['Tagfrekvens', Number.isFinite(measurements.rate) ? `${measurements.rate.toLocaleString('da-DK', {maximumFractionDigits: 2})} tag/min` : 'Ikke registreret'],
+        ['Taglængde', Number.isFinite(measurements.length) ? `${measurements.length.toLocaleString('da-DK', {maximumFractionDigits: 2})} m/tag` : 'Ikke registreret'],
+        ['Hastighed', Number.isFinite(measurements.speed) ? `${measurements.speed.toLocaleString('da-DK', {maximumFractionDigits: 2})} m/s` : 'Ikke registreret'],
+        ['Registrerede tag', Number.isInteger(analysis.strokeCount) ? String(analysis.strokeCount) : 'Ikke registreret'],
+        ['Breakout', Number.isFinite(analysis.breakoutTime) ? `${analysis.breakoutTime.toLocaleString('da-DK', {maximumFractionDigits: 2})} s efter start` : 'Ikke registreret'],
+        ['Indslag', Number.isFinite(analysis.raceTime) ? `${analysis.raceTime.toLocaleString('da-DK', {maximumFractionDigits: 2})} s efter start` : 'Ikke registreret']
+      ];
+      const metricGrid = createElement('div', undefined, 'feedback-metrics');
+      for (const [label, value] of metricCards) {
+        const card = createElement('article', undefined, 'feedback-metric');
+        card.append(createElement('span', label), createElement('strong', value));
+        metricGrid.append(card);
+      }
+      detail.append(createElement('h4', 'Svømmedata'));
+      detail.append(metricGrid);
       if (analysis.overallComment) {
         const overallHeading = createElement('h4', 'Samlet trænerkommentar:');
         overallHeading.style.fontWeight = '700';
@@ -523,6 +635,13 @@ if (location.pathname === '/app') {
           if (frame.comment) {
             detail.append(createElement('h5', 'Trænerens kommentar:'));
             detail.append(createElement('p', frame.comment));
+          }
+          for (const [label, value] of [
+            ['Det fungerer godt', frame.worksWell],
+            ['Det kan forbedres', frame.improve],
+            ['Fokus til næste træning', frame.nextFocus]
+          ]) {
+            if (value) detail.append(createElement('p', `${label}: ${value}`));
           }
           if (Array.isArray(frame.marks) && frame.marks.length) {
             detail.append(createElement('p', `Markeringer: ${frame.marks.length}`));
@@ -596,17 +715,23 @@ if (location.pathname === '/app') {
         for (const analysis of groupRows) {
           const card = createElement('article', undefined, 'analysis-card' + (analysis.status === 'Ny' ? ' analysis-card-new' : ''));
           card.dataset.analysisRef = analysis.ref;
-          if (analysis.hasImage) {
+          if (analysis.videoRef || analysis.hasImage) {
             const image = document.createElement('img');
-            image.src = '/api/analyses/' + encodeURIComponent(analysis.ref) + '/image';
-            image.alt = 'Annoteret stilbillede';
+            image.src = analysis.videoRef
+              ? '/api/videos/' + encodeURIComponent(analysis.videoRef) + '/thumbnail'
+              : '/api/analyses/' + encodeURIComponent(analysis.ref) + '/image';
+            image.alt = analysis.videoRef ? 'Videominiature' : 'Annoteret stilbillede';
             image.loading = 'lazy';
             card.append(image);
           }
           const body = createElement('div', undefined, 'analysis-card-body');
           body.append(createElement('h3', analysis.videoTitle || 'Video uden titel'));
           body.append(createElement('p', `${formatDate(analysis.createdAt)} · ${analysis.trainerName || 'Ukendt træner'}`, 'note'));
-          body.append(createElement('p', `Status: ${analysis.status === 'Set' ? 'Set' : 'Ny'}`));
+          body.append(createElement(
+            'p',
+            `Status: ${statusLabel(analysis.status)}`,
+            'analysis-status ' + (analysis.status === 'Ny' ? 'analysis-status-new' : analysis.status === 'Set' ? 'analysis-status-seen' : 'analysis-status-archived')
+          ));
           const excerpt = String(analysis.comment || analysis.worksWell || analysis.improve || analysis.nextFocus || 'Ingen feedback registreret.');
           body.append(createElement('p', excerpt.length > 120 ? excerpt.slice(0, 117) + '…' : excerpt));
           const open = createElement('button', 'Åbn analyse');
@@ -679,21 +804,21 @@ if (location.pathname === '/app') {
     panel.append(createElement('h3', 'Sammenligning af stilbilleder'));
 
     const comparisonModes = createElement('div', undefined, 'compare-mode');
-    const currentMode = createElement('button', 'Fra den aktuelle analyse');
+    const currentMode = createElement('button', 'Fra eksisterende');
     currentMode.id = 'comparisonModeCurrent';
     currentMode.className = 'active';
-    const previousMode = createElement('button', 'Med tidligere analyse');
+    const previousMode = createElement('button', 'Fra tidligere');
     previousMode.id = 'comparisonModePrevious';
     comparisonModes.append(currentMode, previousMode);
     panel.append(comparisonModes);
 
     const currentSection = createElement('div');
     const currentSelectors = createElement('div', undefined, 'compare-selectors');
-    const currentBeforeLabel = createElement('label', 'FØR – stilbillede');
+    const currentBeforeLabel = createElement('label', 'Første stilbillede');
     const currentBeforeSelect = document.createElement('select');
     currentBeforeSelect.id = 'currentComparisonBefore';
     currentBeforeLabel.append(currentBeforeSelect);
-    const currentAfterLabel = createElement('label', 'EFTER – stilbillede');
+    const currentAfterLabel = createElement('label', 'Andet stilbillede');
     const currentAfterSelect = document.createElement('select');
     currentAfterSelect.id = 'currentComparisonAfter';
     currentAfterLabel.append(currentAfterSelect);
@@ -924,6 +1049,7 @@ if (location.pathname === '/app') {
       currentMode.classList.add('active');
       previousMode.classList.remove('active');
       currentSection.hidden = false;
+      currentAfterSelect.closest('label').hidden = false;
       previousSection.hidden = true;
       renderComparison();
     });
@@ -931,7 +1057,8 @@ if (location.pathname === '/app') {
       comparisonMode = 'previous';
       previousMode.classList.add('active');
       currentMode.classList.remove('active');
-      currentSection.hidden = true;
+      currentSection.hidden = false;
+      currentAfterSelect.closest('label').hidden = true;
       previousSection.hidden = false;
       refreshPreviousFrames();
       renderComparison();
@@ -1883,9 +2010,10 @@ if (location.pathname === '/app') {
 
   function createSwimmerDashboard() {
     const main = document.querySelector('main');
+    document.body.classList.add('sa-swimmer');
     const style = document.createElement('style');
     style.textContent = `
-      .swimmer-navigation{display:grid;grid-column:1/-1;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 4px}
+      .swimmer-navigation{display:grid;grid-column:1/-1;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 4px}
       .swimmer-navigation button{min-height:58px;font-size:15px!important}
       .swimmer-navigation button[aria-selected="true"]{background:#7b71e0!important;color:#fff!important;border-color:#7b71e0!important}
       .swimmer-panel{min-width:0}
@@ -1910,6 +2038,7 @@ if (location.pathname === '/app') {
     nav.setAttribute('aria-label', 'Personlig navigation');
     nav.setAttribute('role', 'tablist');
     const sections = [
+      ['Forside', 'home'],
       ['Upload video', 'upload'],
       ['Mine analyser', 'analyses'],
       ['Mine videoer', 'videos'],
@@ -1936,6 +2065,26 @@ if (location.pathname === '/app') {
       nav.append(button);
       return {button, panel, key};
     });
+
+    const home = sections.find(item => item.key === 'home').panel;
+    home.append(createElement('p', `${me.name} · ${me.team || 'Intet hold'}`, 'swimmer-home-intro'));
+    const shortcuts = createElement('div', undefined, 'swimmer-home-cards');
+    for (const [label, key, description] of [
+      ['Mine videoer', 'videos', 'Gennemse dit videoarkiv og afspil dine videoer.'],
+      ['Upload video', 'upload', 'Tilføj en video fra din enhed eller optag en ny.'],
+      ['Mine analyser', 'analyses', `${savedAnalyses.filter(analysis => analysis.status === 'Ny').length} nye analyser fra træneren.`]
+    ]) {
+      const card = createElement('article', undefined, 'swimmer-home-card');
+      const summary = createElement('p', description);
+      if (key === 'analyses') summary.id = 'swimmerNewAnalysisCount';
+      card.append(createElement('h3', label), summary);
+      const open = createElement('button', 'Åbn');
+      open.type = 'button';
+      open.addEventListener('click', () => sections.find(item => item.key === key)?.button.click());
+      card.append(open);
+      shortcuts.append(card);
+    }
+    home.append(shortcuts);
 
     const upload = sections.find(item => item.key === 'upload').panel;
     const uploadSection = $('uploadSection');
@@ -2159,10 +2308,10 @@ if (location.pathname === '/app') {
         $('archive').value = selectedVideo.ref;
         $('analysisVideo').value = selectedVideo.ref;
         await openArchiveVideo(false);
-        showTrainerStep(workflowState.step, false);
+        showTrainerStep(1, false);
       } else {
         if (activeSwimmerRef) completedTrainerSteps.add(1);
-        showTrainerStep(activeSwimmerRef ? Math.min(workflowState.step, 2) : 1, false);
+        showTrainerStep(1, false);
       }
     }
 
@@ -2242,6 +2391,9 @@ if (location.pathname === '/app') {
     renderSaved();
     renderArchive();
     say('Svømmer valgt. Vælg eller upload en video som næste trin.');
+  });
+  $('statusSwitchSwimmer')?.addEventListener('click', () => {
+    $('switchSwimmer')?.click();
   });
   $('switchSwimmer')?.addEventListener('click', () => {
     if ((window.asLatestAnalysis?.() || window.asHasUnsavedWork?.()) &&
@@ -2375,6 +2527,33 @@ if (location.pathname === '/app') {
     showTrainerStep(6);
   });
 
+  $('trainerFloatingNavBack')?.addEventListener('click', () => {
+    showTrainerStep(Math.max(1, trainerWorkflowStep - 1));
+  });
+  $('trainerFloatingNavNext')?.addEventListener('click', () => {
+    if (trainerWorkflowStep === 1) {
+      if (!activeSwimmerRef) {
+        $('chooseSwimmer')?.click();
+      } else {
+        showTrainerStep(2);
+      }
+    } else if (trainerWorkflowStep === 2) {
+      if (!videoId) say('Vælg eller upload en video først.');
+      else showTrainerStep(3);
+    } else if (trainerWorkflowStep === 3) {
+      completedTrainerSteps.add(3);
+      showTrainerStep(4);
+    } else if (trainerWorkflowStep === 4) {
+      completedTrainerSteps.add(4);
+      showTrainerStep(5);
+    } else if (trainerWorkflowStep === 5) {
+      completedTrainerSteps.add(5);
+      showTrainerStep(6);
+    } else {
+      $('saveFinalAnalysis')?.click();
+    }
+  });
+
   $('trainerProgress')?.addEventListener('click', event => {
     const button = event.target.closest('[data-step]');
     if (!button) return;
@@ -2442,6 +2621,7 @@ if (location.pathname === '/app') {
       completedTrainerSteps.add(4);
       updateTrainerProgress();
       videoId = null;
+      showTrainerStep(1);
     } catch (error) {
       $('saveFinalStatus').textContent =
         'Analysen blev ikke gemt: ' + error.message +

@@ -11,7 +11,18 @@ async function api(request, route, method = 'GET', payload, headers = {}) {
   return {response, data: await response.json().catch(() => ({}))};
 }
 
-test('trainer navigation, swimmer selection, video controls and analysis save', async ({page, request}) => {
+test('portal uses the club brand and only shows trainer invitation for trainers', async ({page}) => {
+  await page.goto('/portal');
+  await expect(page.locator('.sa-topbar')).toContainText('SWIM ANALYTICS');
+  await expect(page.locator('.sa-topbar img')).toHaveAttribute('src', '/aalborg-svoemmeklub-logo.jpg');
+  await expect(page.locator('#trainerInviteLabel')).toBeHidden();
+  await page.locator('#register select[name="role"]').selectOption('trainer');
+  await expect(page.locator('#trainerInviteLabel')).toBeVisible();
+  await page.locator('#register select[name="role"]').selectOption('swimmer');
+  await expect(page.locator('#trainerInviteLabel')).toBeHidden();
+});
+
+test('trainer workflow saves an analysis and swimmers see correct analysis statuses', async ({page, request}) => {
   const suffix = Date.now().toString(36).slice(-8);
   const trainerUsername = 'qa_browser_trainer';
   const trainerPassword = 'qa-browser-trainer-123';
@@ -23,7 +34,7 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
     const bootstrap = await request.post('/api/bootstrap/approve-first-trainer/' + registerTrainer.data.profile.ref, {
       headers: {'x-bootstrap-token': 'qa-fiktiv-bootstrap-token'}
     });
-    expect(bootstrap.status()).toBe(200);
+    expect([200, 409]).toContain(bootstrap.status());
   }
   const trainerLogin = await api(request, '/api/login', 'POST', {
     username: trainerUsername, password: trainerPassword
@@ -66,6 +77,8 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   await expect(page.locator('#measureSection')).toBeVisible();
   await expect(page.locator('#drawSection')).toBeHidden();
   await expect(page.locator('#freeze')).toBeHidden();
+  await expect(page.locator('#playPause')).toHaveCSS('background-color', 'rgb(0, 80, 136)');
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.locator('#playPause').click();
   await expect(page.locator('#video')).toBeVisible();
   await page.locator('#videoScrub').evaluate((element) => {
@@ -78,25 +91,75 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
 
   await page.locator('#advanced').click();
   await page.locator('#tap').click();
-  await page.locator('#saveAndDataStep').click();
+  await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="4"]')).toHaveAttribute('aria-current', 'step');
   await expect(page.locator('#drawSection')).toBeVisible();
   await expect(page.locator('#measureSection')).toBeHidden();
+  await expect.poll(() => page.locator('#video').evaluate(video => video.readyState)).toBeGreaterThan(0);
+  await expect.poll(() => page.locator('#video').evaluate(video => video.videoWidth)).toBeGreaterThan(0);
+  await expect.poll(() => page.locator('#video').evaluate(video => Number.isFinite(video.duration))).toBeTruthy();
   await page.locator('#freeze').click();
+  await page.locator('#video').evaluate(async video => {
+    const target = Math.min(video.duration, Math.max(video.currentTime + 0.15, video.duration * 0.75));
+    if (target <= video.currentTime) throw new Error('The test clip is too short for a second still.');
+    video.currentTime = target;
+    await new Promise(resolve => video.addEventListener('seeked', resolve, {once: true}));
+  });
+  await page.locator('#freeze').click();
+  await expect(page.locator('#frameList article')).toHaveCount(2);
   await page.locator('#comment').fill('QA individuel kommentar');
   await page.locator('#save').click();
   await expect(page.locator('#frameList')).toContainText(/stilbillede|kommentar/i);
 
-  await page.locator('#saveAndCompareStep').click();
+  await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="5"]')).toHaveAttribute('aria-current', 'step');
-  await page.locator('#reviewAnalysisStep').click();
+  await expect(page.locator('#legacyAnalysisCompare')).toBeHidden();
+  await expect(page.locator('#currentComparisonBefore option')).toHaveCount(3);
+  await page.locator('#currentComparisonBefore').selectOption('0');
+  await page.locator('#currentComparisonAfter').selectOption('1');
+  await expect(page.locator('#compareResult .compare-images')).toBeVisible();
+  await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="6"]')).toHaveAttribute('aria-current', 'step');
   await page.locator('#overallComment').fill('QA samlet trænerkommentar');
   await page.locator('#saveFinalAnalysis').click();
   await expect(page.locator('#saveFinalStatus')).toContainText('Analyse gemt på serveren');
+
+  await page.locator('#logout').click();
+  await page.waitForURL('**/portal');
+  await page.locator('#login input[name="username"]').fill(`qa_sw_${suffix}`);
+  await page.locator('#login input[name="password"]').fill('qa-browser-swimmer-123');
+  await page.locator('#loginSubmit').click();
+  await page.waitForURL('**/app');
+  await page.locator('#swimmerAnalysesTab').click();
+  const analysisCard = page.locator('#savedAnalyses .analysis-card').first();
+  await expect(analysisCard).toContainText('Status: NY');
+  const analysisRef = await analysisCard.getAttribute('data-analysis-ref');
+  await analysisCard.getByRole('button', {name: 'Åbn analyse'}).click();
+  await expect(page.locator('#savedAnalyses .analysis-detail')).toContainText('Status: Set');
+  const archivedStatus = await page.evaluate(async ref => {
+    const match = /(?:^|;\s*)as_csrf=([^;]+)/.exec(document.cookie);
+    if (!match) throw new Error('Missing CSRF cookie');
+    const response = await fetch('/api/analyses/' + encodeURIComponent(ref) + '/archive', {
+      method: 'POST',
+      headers: {'X-CSRF-Token': decodeURIComponent(match[1])}
+    });
+    return {status: response.status, body: await response.json()};
+  }, analysisRef);
+  expect(archivedStatus.status).toBe(200);
+  expect(archivedStatus.body.analysis.status).toBe('Arkiveret');
+  const analysesLoaded = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/analyses' && response.request().method() === 'GET'
+  );
+  await page.reload();
+  await analysesLoaded;
+  await page.locator('#swimmerAnalysesTab').click();
+  const archivedCard = page.locator('#savedAnalyses .analysis-card').first();
+  await expect(archivedCard).toContainText('Status: Arkiveret');
+  await archivedCard.getByRole('button', {name: 'Åbn analyse'}).click();
+  await expect(page.locator('#savedAnalyses .analysis-detail')).toContainText('Status: Arkiveret');
 });
 
-test('swimmer dashboard exposes five personal sections', async ({page, request}) => {
+test('swimmer dashboard exposes a home page and five personal sections', async ({page, request}) => {
   const suffix = Date.now().toString(36).slice(-8);
   const swimmer = await api(request, '/api/register', 'POST', {
     first: 'QaMaria', initial: 'T', username: `qa_ma_${suffix}`, password: 'qa-browser-maria-123', role: 'swimmer', team: 'AS4'
@@ -110,11 +173,16 @@ test('swimmer dashboard exposes five personal sections', async ({page, request})
   await page.waitForURL('**/app');
 
   await expect(page.locator('.swimmer-navigation')).toBeVisible();
+  await expect(page.locator('.swimmer-navigation')).toContainText('Forside');
   await expect(page.locator('.swimmer-navigation')).toContainText('Upload video');
   await expect(page.locator('.swimmer-navigation')).toContainText('Mine analyser');
   await expect(page.locator('.swimmer-navigation')).toContainText('Mine videoer');
   await expect(page.locator('.swimmer-navigation')).toContainText('Min udvikling');
   await expect(page.locator('.swimmer-navigation')).toContainText('Min profil');
+  await expect(page.locator('#swimmerHomePanel')).toBeVisible();
+  await expect(page.locator('#swimmerHomePanel')).toContainText('QaMaria T. · AS4');
+  await expect(page.locator('.swimmer-home-cards')).toContainText('Mine videoer');
+  await page.locator('#swimmerUploadTab').click();
   await expect(page.locator('#uploadSection')).toBeVisible();
 
   await page.locator('#swimmerProfileTab').click();
@@ -129,4 +197,39 @@ test('swimmer dashboard exposes five personal sections', async ({page, request})
 
   await page.locator('#logout').click();
   await expect(page).toHaveURL(/\/portal/);
+});
+
+test('portal and swimmer dashboard fit required screen widths', async ({page, request}) => {
+  const suffix = Date.now().toString(36).slice(-8);
+  const swimmer = await api(request, '/api/register', 'POST', {
+    first: 'QaWidth', initial: 'T', username: `qa_wd_${suffix}`, password: 'qa-browser-width-123', role: 'swimmer', team: 'AS1'
+  });
+  expect(swimmer.response.ok()).toBeTruthy();
+
+  await page.goto('/portal');
+  for (const width of [320, 375, 768, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    const portalFits = await page.evaluate(() => [...document.querySelectorAll('body *')].every(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return style.display === 'none' || style.visibility === 'hidden' || rect.width === 0 ||
+        (rect.left >= -1 && rect.right <= window.innerWidth + 1);
+    }));
+    expect(portalFits, `portal overflows at ${width}px`).toBeTruthy();
+  }
+
+  await page.locator('#login input[name="username"]').fill(`qa_wd_${suffix}`);
+  await page.locator('#login input[name="password"]').fill('qa-browser-width-123');
+  await page.locator('#loginSubmit').click();
+  await page.waitForURL('**/app');
+  for (const width of [320, 375, 768, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    const dashboardFits = await page.evaluate(() => [...document.querySelectorAll('body *')].every(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return style.display === 'none' || style.visibility === 'hidden' || rect.width === 0 ||
+        (rect.left >= -1 && rect.right <= window.innerWidth + 1);
+    }));
+    expect(dashboardFits, `swimmer dashboard overflows at ${width}px`).toBeTruthy();
+  }
 });

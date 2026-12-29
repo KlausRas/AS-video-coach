@@ -319,6 +319,9 @@ function publicAnalysis(a) {
       ref: frame.ref,
       time: frame.time,
       comment: frame.comment,
+      worksWell: frame.worksWell || '',
+      improve: frame.improve || '',
+      nextFocus: frame.nextFocus || '',
       marks: frame.marks,
       measurements: frame.measurements,
       hasImage: Boolean(frame.imageFilename)
@@ -979,6 +982,9 @@ export function createServer() {
               ref: `${a.ref}-frame-${index + 1}`,
               time: Number.isFinite(frame.time) ? frame.time : null,
               comment: frame.comment,
+              worksWell: typeof frame.worksWell === 'string' ? frame.worksWell : '',
+              improve: typeof frame.improve === 'string' ? frame.improve : '',
+              nextFocus: typeof frame.nextFocus === 'string' ? frame.nextFocus : '',
               marks: Array.isArray(frame.marks) ? frame.marks.slice(0, 1000) : [],
               measurements: frame.measurements && typeof frame.measurements === 'object' ? frame.measurements : null,
               imageFilename: filename
@@ -1174,6 +1180,9 @@ export function createServer() {
                   nextFrames.push({
                     ...existing,
                     comment: frame.comment,
+                    worksWell: typeof frame.worksWell === 'string' ? frame.worksWell : (existing.worksWell || ''),
+                    improve: typeof frame.improve === 'string' ? frame.improve : (existing.improve || ''),
+                    nextFocus: typeof frame.nextFocus === 'string' ? frame.nextFocus : (existing.nextFocus || ''),
                     marks: Array.isArray(frame.marks) ? frame.marks.slice(0, 1000) : existing.marks,
                     measurements: frame.measurements && typeof frame.measurements === 'object'
                       ? frame.measurements : existing.measurements
@@ -1196,6 +1205,9 @@ export function createServer() {
                 ref: `${a.ref}-frame-${index + 1}`,
                 time: Number.isFinite(frame.time) ? frame.time : null,
                 comment: frame.comment,
+                worksWell: typeof frame.worksWell === 'string' ? frame.worksWell : '',
+                improve: typeof frame.improve === 'string' ? frame.improve : '',
+                nextFocus: typeof frame.nextFocus === 'string' ? frame.nextFocus : '',
                 marks: Array.isArray(frame.marks) ? frame.marks.slice(0, 1000) : [],
                 measurements: frame.measurements && typeof frame.measurements === 'object' ? frame.measurements : null,
                 imageFilename: filename

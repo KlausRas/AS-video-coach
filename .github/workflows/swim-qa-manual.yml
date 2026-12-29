@@ -7,7 +7,7 @@ on:
         description: Udviklingsgren, der skal testes
         required: true
         type: string
-        default: develop-v0.9.13
+        default: Develop-1.0-BETA
 
 permissions:
   contents: read
