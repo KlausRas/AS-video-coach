@@ -18,6 +18,9 @@ const images = path.join(data, 'images');
 fs.mkdirSync(media, {recursive: true, mode: 0o700});
 fs.mkdirSync(images, {recursive: true, mode: 0o700});
 const dbPath = path.join(data, 'db.json');
+const requireTrainerApproval = process.env.AS_REQUIRE_TRAINER_APPROVAL !== 'false';
+const betaTrainerInviteCode = typeof process.env.AS_BETA_TRAINER_INVITE_CODE === 'string'
+  ? process.env.AS_BETA_TRAINER_INVITE_CODE.trim() : '';
 
 const maxBody = 1024 * 1024;
 const maxVideo = 150 * 1024 * 1024;
@@ -123,6 +126,8 @@ for (const v of db.videos) {
 }
 for (const a of db.analyses) {
   a.ref = typeof a.ref === 'string' ? a.ref : uniqueRef();
+  if (!Number.isInteger(a.version) || a.version < 1) a.version = 1;
+  if (typeof a.updatedAt !== 'string') a.updatedAt = a.createdAt || new Date().toISOString();
   if (!['Ny', 'Set', 'Arkiveret'].includes(a.status)) a.status = 'Ny';
   if (typeof a.worksWell !== 'string') a.worksWell = '';
   if (typeof a.improve !== 'string') a.improve = '';
@@ -296,6 +301,8 @@ function publicAnalysis(a) {
   const finish = events.find(e => e.type === 'finish');
   return {
     ref: a.ref,
+    version: Number.isInteger(a.version) ? a.version : 1,
+    updatedAt: typeof a.updatedAt === 'string' ? a.updatedAt : a.createdAt,
     videoRef: video?.ref,
     videoTitle: video?.title || null,
     swimmerRef: swimmer?.ref,
@@ -524,12 +531,20 @@ export function createServer() {
         const password = String(x.password || '');
         const role = String(x.role || '');
         const team = String(x.team || '');
+        const inviteCode = typeof x.trainerInviteCode === 'string' ? x.trainerInviteCode.trim() : '';
         if (!/^[\p{L}][\p{L} '\-]{0,39}$/u.test(first)) return fail(res, 400, 'Invalid first name');
         if (!/^[\p{L}]$/u.test(initial)) return fail(res, 400, 'Invalid surname initial');
         if (!validUsername(username) || !usernameAvailable(username)) return fail(res, 409, 'Username is invalid or already in use');
         if (password.length < 12) return fail(res, 400, 'Password must be at least 12 characters');
         if (!['swimmer', 'trainer'].includes(role)) return fail(res, 400, 'Invalid role');
         if (!db.teams.includes(team)) return fail(res, 400, 'Invalid team');
+
+        const validBetaInvite = role === 'trainer' &&
+          !requireTrainerApproval &&
+          betaTrainerInviteCode.length > 0 &&
+          inviteCode.length === betaTrainerInviteCode.length &&
+          timingSafeEqual(Buffer.from(inviteCode), Buffer.from(betaTrainerInviteCode));
+        const approved = role === 'swimmer' || validBetaInvite;
 
         const u = {
           id: randomUUID(),
@@ -539,13 +554,18 @@ export function createServer() {
           initial,
           team,
           role,
-          approved: role === 'swimmer',
+          approved,
           username: username.toLowerCase(),
           secret: hash(password)
         };
         db.users.push(u);
         persist();
-        return json(res, 201, {profile: publicUser(u), status: role === 'trainer' ? 'awaiting trainer approval' : 'active'});
+        return json(res, 201, {
+          profile: publicUser(u),
+          status: role === 'trainer'
+            ? (approved ? 'active' : 'awaiting trainer approval')
+            : 'active'
+        });
       }
 
       // Legacy account migration claim. The existing secret is proof of account possession;
@@ -912,6 +932,8 @@ export function createServer() {
         const a = {
           id: randomUUID(),
           ref: uniqueRef(),
+          version: 1,
+          updatedAt: new Date().toISOString(),
           videoId: video.id,
           swimmerId: swimmer.id,
           trainerId: u.id,
@@ -938,7 +960,7 @@ export function createServer() {
           a.imageFilename = a.id + '.png';
           fs.writeFileSync(path.join(images, a.imageFilename), bytes, {flag: 'wx', mode: 0o600});
         }
-        if (Array.isArray(x.frames)) {
+        if (Array.isArray(x.frames) && x.frames.length > 0) {
           a.frames = [];
           for (let index = 0; index < x.frames.length; index++) {
             const frame = x.frames[index];
@@ -951,7 +973,7 @@ export function createServer() {
             if (bytes.length > 5 * 1024 * 1024 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
               return fail(res, 400, 'Invalid PNG');
             }
-            const filename = `${a.id}-frame-${index + 1}.png`;
+            const filename = `${a.id}-frame-edit-${Date.now()}-${index + 1}.png`;
             fs.writeFileSync(path.join(images, filename), bytes, {flag: 'wx', mode: 0o600});
             a.frames.push({
               ref: `${a.ref}-frame-${index + 1}`,
@@ -1083,6 +1105,114 @@ export function createServer() {
         const u = auth(req, res);
         if (!u) return;
         return json(res, 200, {analyses: db.analyses.filter(a => canViewAnalysis(u, a)).map(publicAnalysis)});
+      }
+
+      if ((req.method === 'PUT' || req.method === 'PATCH') &&
+        route.startsWith('/api/analyses/') && route.split('/').length === 4) {
+        if (!requireSessionCsrf(req, res)) return;
+        const u = auth(req, res, ['trainer']);
+        if (!u) return;
+        if (!u.approved) return fail(res, 403, 'Trainer approval pending');
+        const ref = route.split('/')[3];
+        const a = db.analyses.find(item => item.ref === ref);
+        if (!a) return fail(res, 404, 'Analysis not found');
+        const video = db.videos.find(item => item.id === a.videoId);
+        if (!video || !canViewVideo(u, video) || a.swimmerId !== video.swimmerId) {
+          return fail(res, 403, 'Access denied');
+        }
+
+        const x = JSON.parse((await body(req, 8 * 1024 * 1024)).toString());
+        const idempotencyKey = req.headers['idempotency-key'];
+        if (typeof idempotencyKey === 'string' && idempotencyKey.length <= 128 &&
+          a.editIdempotencyKey === idempotencyKey) {
+          return json(res, 200, {analysis: publicAnalysis(a)});
+        }
+        const baseVersion = Number(x.baseVersion);
+        if (!Number.isInteger(baseVersion) || baseVersion !== (Number.isInteger(a.version) ? a.version : 1)) {
+          return json(res, 409, {error: 'Analysen er blevet ændret af en anden bruger. Opdatér analysen før du gemmer igen.'});
+        }
+
+        const next = {
+          comment: typeof x.comment === 'string' ? x.comment.slice(0, 2000) : a.comment,
+          overallComment: typeof x.overallComment === 'string' ? x.overallComment.slice(0, 4000) : (a.overallComment || ''),
+          worksWell: typeof x.worksWell === 'string' ? x.worksWell.slice(0, 2000) : (a.worksWell || ''),
+          improve: typeof x.improve === 'string' ? x.improve.slice(0, 2000) : (a.improve || ''),
+          nextFocus: typeof x.nextFocus === 'string' ? x.nextFocus.slice(0, 2000) : (a.nextFocus || ''),
+          metrics: x.measurements && typeof x.measurements === 'object' ? x.measurements : (a.metrics || null),
+          strokes: Array.isArray(x.strokes) ? x.strokes.filter(Number.isFinite).slice(0, 10000) : a.strokes,
+          events: Array.isArray(x.events) ? x.events.filter(e => e && typeof e.type === 'string' && Number.isFinite(e.t)).slice(0, 100) : a.events,
+          rotationRules: Array.isArray(x.rotationRules) ? x.rotationRules.slice(0, 50) : a.rotationRules,
+          manualRotation: [0, 90, 180, 270].includes(x.manualRotation) ? x.manualRotation : a.manualRotation,
+          comparisons: Array.isArray(x.comparisons) ? x.comparisons.slice(0, 100) : (a.comparisons || [])
+        };
+
+        const beforeContent = JSON.stringify({
+          comment: a.comment, overallComment: a.overallComment, worksWell: a.worksWell,
+          improve: a.improve, nextFocus: a.nextFocus, metrics: a.metrics,
+          strokes: a.strokes, events: a.events, rotationRules: a.rotationRules,
+          manualRotation: a.manualRotation, comparisons: a.comparisons, frames: a.frames
+        });
+        const afterContent = JSON.stringify({
+          ...next,
+          frames: x.preserveExistingFrames === true
+            ? a.frames
+            : (Array.isArray(x.frames) ? x.frames : a.frames)
+        });
+        if (beforeContent !== afterContent) {
+          if (Array.isArray(x.frames) && x.frames.length === 0 && x.preserveExistingFrames !== true) {
+            a.frames = [];
+          } else if (Array.isArray(x.frames) && x.frames.length > 0) {
+            const nextFrames = [];
+            for (let index = 0; index < x.frames.length; index++) {
+              const frame = x.frames[index];
+              if (!frame || typeof frame.comment !== 'string' || frame.comment.length > 2000) {
+                return fail(res, 400, 'Invalid image');
+              }
+              if (typeof frame.ref === 'string' && !frame.image && Array.isArray(a.frames)) {
+                const existing = a.frames.find(item => item.ref === frame.ref);
+                if (existing) {
+                  nextFrames.push({
+                    ...existing,
+                    comment: frame.comment,
+                    marks: Array.isArray(frame.marks) ? frame.marks.slice(0, 1000) : existing.marks,
+                    measurements: frame.measurements && typeof frame.measurements === 'object'
+                      ? frame.measurements : existing.measurements
+                  });
+                  continue;
+                }
+              }
+              if (typeof frame.image !== 'string' ||
+                !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(frame.image)) {
+                return fail(res, 400, 'Invalid image');
+              }
+              const bytes = Buffer.from(frame.image.split(',')[1], 'base64');
+              if (bytes.length > 5 * 1024 * 1024 ||
+                bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+                return fail(res, 400, 'Invalid PNG');
+              }
+              const filename = `${a.id}-frame-edit-${Date.now()}-${index + 1}.png`;
+              fs.writeFileSync(path.join(images, filename), bytes, {flag: 'wx', mode: 0o600});
+              nextFrames.push({
+                ref: `${a.ref}-frame-${index + 1}`,
+                time: Number.isFinite(frame.time) ? frame.time : null,
+                comment: frame.comment,
+                marks: Array.isArray(frame.marks) ? frame.marks.slice(0, 1000) : [],
+                measurements: frame.measurements && typeof frame.measurements === 'object' ? frame.measurements : null,
+                imageFilename: filename
+              });
+            }
+            a.frames = nextFrames;
+          }
+          Object.assign(a, next);
+          a.version = (Number.isInteger(a.version) ? a.version : 1) + 1;
+          a.updatedAt = new Date().toISOString();
+          a.status = 'Ny';
+          if (typeof idempotencyKey === 'string' && idempotencyKey.length <= 128) {
+            a.editIdempotencyKey = idempotencyKey.slice(0, 128);
+          }
+          persist();
+        }
+        return json(res, 200, {analysis: publicAnalysis(a)});
       }
 
       if (req.method === 'POST' && route === '/api/analyses/compare') {

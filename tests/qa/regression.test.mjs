@@ -64,3 +64,34 @@ test('regression: progress API is scoped to the selected swimmer', () => {
   assert.match(server, /progress/);
   assert.match(server, /canSee\(u, swimmer\.id\)/);
 });
+
+test('beta trainer invite code is server-validated', () => {
+  assert.match(server, /AS_REQUIRE_TRAINER_APPROVAL/);
+  assert.match(server, /AS_BETA_TRAINER_INVITE_CODE/);
+  assert.match(server, /timingSafeEqual/);
+  assert.match(server, /trainerInviteCode/);
+});
+
+test('analysis edit route preserves identity and uses optimistic versioning', () => {
+  assert.match(server, /req\.method === 'PUT'|req\.method === 'PATCH'/);
+  assert.match(server, /baseVersion/);
+  assert.match(server, /a\.version/);
+  assert.match(server, /a\.status = 'Ny'/);
+});
+
+test('frame completion resets all frame-specific fields', () => {
+  assert.match(html, /Navngiv din video/);
+  assert.match(html, /\['comment','worksWell','improve','nextFocus'\]/);
+  assert.match(html, /base=null;marks=\[\]/);
+});
+
+test('trainer workflow has five separate tabs and intermediate navigation', () => {
+  assert.match(html, /1 Video og svømmer/);
+  assert.match(html, /2 Stilbilleder/);
+  assert.match(html, /3 Svømmedata/);
+  assert.match(html, /4 Sammenligning/);
+  assert.match(html, /5 Gem analyse/);
+  assert.match(html, /Gem og gå videre til svømmedata/);
+  assert.match(html, /Gem og gå videre til sammenligning/);
+  assert.match(html, /Gennemse samlet analyse/);
+});
