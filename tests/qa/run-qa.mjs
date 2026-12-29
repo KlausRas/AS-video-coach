@@ -12,7 +12,7 @@ fs.rmSync(qaDir, {recursive: true, force: true});
 fs.mkdirSync(qaDir, {recursive: true});
 
 const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], {cwd: root, encoding: 'utf8'}).stdout.trim();
-const nodeResult = spawnSync(process.execPath, ['--test', '--test-reporter=spec', 'tests/*.test.mjs', 'tests/qa/*.test.mjs'], {
+const nodeResult = spawnSync(process.execPath, ['--test', '--test-timeout=60000', '--test-reporter=spec', 'tests/*.test.mjs', 'tests/qa/*.test.mjs'], {
   cwd: root,
   env: {...process.env, AS_DATA_DIR: dataDir, AS_BOOTSTRAP_TOKEN: 'qa-fiktiv-bootstrap-token'},
   encoding: 'utf8'

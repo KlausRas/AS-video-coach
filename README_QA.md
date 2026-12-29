@@ -19,9 +19,13 @@ Alle testprocesser bruger en ny midlertidig mappe via `AS_DATA_DIR`. `server/pri
 
 ## Automatisk Pull Request-QA
 
-Pull Requests mod `develop-v0.9.13` starter den samlede `npm run qa`-pakke ved oprettelse, nye commits, genåbning og klar til review. Pakken kører Node.js-, API-, sikkerheds- og regressionstests samt Playwright Chromium og WebKit. Workflowet tester og rapporterer PR'ens aktuelle head-commit. Resultatet vises i en opdateret PR-kommentar og workflowets joboversigt; rapport, logs, screenshots og traces uploades som artifact. Fejlede eller ikke-gennemførte tests giver en fejlet kontrol.
+Pull Requests mod `main` eller `develop-v0.9.13` starter den samlede `npm run qa`-pakke ved oprettelse, nye commits, genåbning og klar til review. Pakken kører Node.js-, API-, sikkerheds- og regressionstests samt Playwright Chromium og WebKit. Workflowet tester og rapporterer PR'ens aktuelle head-commit. Resultatet vises i en opdateret PR-kommentar og workflowets joboversigt; rapport, logs, screenshots og traces uploades som artifact. Fejlede eller ikke-gennemførte tests giver en fejlet kontrol. En ny kørsel for samme PR erstatter en igangværende forældet kørsel.
 
-Workflowet vedligeholdes på `develop-v0.9.13`. Standardgrenen `main` beholder workflowet **SWIM QA – Manuel test**, som fortsat kan startes fra GitHub Actions. Der kræves ingen ændring af standardgrenen for at aktivere PR-triggeren.
+Workflowet **SWIM QA** kan også startes manuelt fra GitHub Actions på den valgte gren. Standardgrenens separate workflow **SWIM QA – Manuel test** ændres ikke.
+
+CI bruger den officielle Playwright-container `v1.66.1-noble`, der indeholder Chromium, WebKit og deres systemafhængigheder. Browserforberedelsen kontrollerer, at den installerede `@playwright/test`-version svarer til containeren, og starter begge browsere; opdater containerens tag og `PLAYWRIGHT_IMAGE_VERSION` sammen med den låste Playwright-version. Browserforberedelsen har højst 5 minutter, hele jobbet 12 minutter, Node-tests 60 sekunder pr. test og Playwright-tests 45 sekunder pr. test. QA-trinnet har 7 minutter, så rapportering normalt kan gennemføres før jobbets tidsgrænse.
+
+Fejler browserforberedelsen, rapporteres en miljøfejl og ikke-gennemførte tests, workflowet fejler, og tilgængelige installations- og browserlogs uploades. Hvis selve containeren ikke kan startes, vises fejlen i Actions' joblog; rapport- og uploadtrin kan da ikke køre.
 
 For at kræve QA før merge skal en repository-administrator konfigurere branch protection eller et ruleset for `develop-v0.9.13` med statuskontrollen **Automated QA and regression suite** fra workflowet **SWIM QA** som required check. Vælg kontrollen fra en vellykket kørsel af dette workflow, så en forældet check med et forkert navn ikke blokerer merges.
 
