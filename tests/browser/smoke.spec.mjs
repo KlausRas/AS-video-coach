@@ -43,9 +43,9 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   await page.waitForURL('**/app');
 
   await expect(page.locator('#trainerProgress')).toBeVisible();
-  for (const label of ['Vælg svømmer', 'Vælg video', 'Analysér', 'Sammenlign', 'Gem analyse']) {
-    await expect(page.locator('#trainerProgress')).toContainText(label);
-  }
+  await expect(page.locator('#trainerProgress button')).toHaveText([
+    '1 Video og svømmer', '2 Stilbilleder', '3 Svømmedata', '4 Sammenligning', '5 Gem analyse'
+  ]);
 
   await page.locator('#person').selectOption(registerSwimmer.data.profile.ref);
   await page.locator('#chooseSwimmer').click();
@@ -57,6 +57,8 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   await page.locator('#videoTitle').fill('QA syntetisk bevægelsesvideo');
   await page.locator('#uploadVideo').click();
   await expect(page.locator('#videoSection')).toBeVisible();
+  await page.locator('#trainerProgress [data-step="2"]').click();
+  await expect(page.locator('#drawSection')).toBeVisible();
   await page.locator('#playPause').click();
   await expect(page.locator('#video')).toBeVisible();
   await page.locator('#videoScrub').evaluate((element) => {
@@ -73,7 +75,9 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   await page.locator('#save').click();
   await expect(page.locator('#frameList')).toContainText(/stilbillede|kommentar/i);
 
-  await page.locator('#toSaveStep').click();
+  await page.locator('#saveAndDataStep').click();
+  await expect(page.locator('#measureSection')).toBeVisible();
+  await page.locator('#saveAndCompareStep').click();
   await page.getByRole('button', {name: 'Fortsæt til gem analyse'}).click();
   await page.locator('#overallComment').fill('QA samlet trænerkommentar');
   await page.locator('#saveFinalAnalysis').click();
