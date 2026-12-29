@@ -5,7 +5,7 @@ on:
   pull_request:
     branches:
       - main
-      - develop-v0.9.13
+      - Develop-1.0-BETA
     types:
       - opened
       - synchronize

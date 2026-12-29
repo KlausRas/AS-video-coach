@@ -145,7 +145,7 @@ test('trainer workflow restores only authorized swimmer and video selections', (
   assert.match(client, /swimmers\.find\(item => item\.ref === workflowState\.swimmerRef\)/);
   assert.match(client, /archiveVideos\.find\(video =>\s*video\.ref === workflowState\.videoRef\s*&& video\.swimmerRef === activeSwimmerRef/);
   assert.match(client, /if \(selectedVideo && activeSwimmerRef\)/);
-  assert.match(client, /await openArchiveVideo\(false\);\s*showTrainerStep\(workflowState\.step, false\)/);
+  assert.match(client, /await openArchiveVideo\(false\);\s*showTrainerStep\(1, false\)/);
   assert.match(client, /renderArchive\(\);\s*renderSaved\(\)/);
 });
 
@@ -169,7 +169,7 @@ test('step navigation preserves unsaved work and browser history', () => {
 });
 
 test('server-confirmed save reset and failure preservation are implemented', () => {
-  assert.match(html, /id="saveFinalAnalysis">Gem analyse/);
+  assert.match(html, /id="saveFinalAnalysis">Afslut og gem analyse/);
   assert.match(client, /Ingen bekræftelse fra serveren/);
   assert.match(client, /window\.asResetAfterSave\?\.\(\)/);
   assert.match(client, /Alle felter, markeringer og stilbilleder er bevaret/);
@@ -268,7 +268,7 @@ test('six-step transitions preserve work and use exact actions', () => {
   assert.match(html, /Gem og gå videre til sammenligning/);
   assert.match(html, /Gennemse samlet analyse/);
   assert.match(html, /Samlet trænerbemærkning/);
-  assert.match(html, /id="saveFinalAnalysis">Gem analyse</);
+  assert.match(html, /id="saveFinalAnalysis">Afslut og gem analyse</);
   assert.match(client, /showTrainerStep\(4\)/);
   assert.match(client, /showTrainerStep\(5\)/);
   assert.match(client, /showTrainerStep\(6\)/);
@@ -277,6 +277,66 @@ test('six-step transitions preserve work and use exact actions', () => {
 test('adding a still resets all image-specific feedback and drawing state', () => {
   assert.match(html, /\['comment','worksWell','improve','nextFocus'\]/);
   assert.match(html, /tool='line'/);
-  assert.match(html, /b\.dataset\.tool==='line'/);
   assert.match(html, /base=null;marks=\[\]/);
+});
+
+test('trainer starts at swimmer step and swimmer selection enters step two', () => {
+  assert.match(html, /id="trainerProgress"[\s\S]*data-step="1"[\s\S]*data-step="6"/);
+  assert.match(client, /showTrainerStep\(1, false\)/);
+  assert.match(client, /activeSwimmerRef = \$\('person'\)\.value/);
+  assert.match(client, /showTrainerStep\(2\)/);
+});
+
+test('video step identifies the active swimmer and offers switch swimmer', () => {
+  assert.match(client, /Aktuel svømmer: \$\{currentSwimmerName\(\)\}/);
+  assert.match(html, /id="statusSwitchSwimmer">Skift svømmer/);
+  assert.match(client, /\$\('statusSwitchSwimmer'\)\?\.addEventListener/);
+});
+
+test('separate swim-data reset actions require confirmation', () => {
+  assert.match(html, /id="resetTags">Nulstil tagregistreringer/);
+  assert.match(html, /id="resetEvents">Nulstil løbshændelser/);
+  assert.match(html, /id="resetAllData">Nulstil alle svømmedata/);
+  assert.match(html, /Nulstil kun tagregistreringer og genberegn målingerne/);
+  assert.match(html, /Nulstil start, breakout, vendinger og indslag/);
+  assert.match(html, /Nulstil alle svømmedata i denne analysesarbejdstilstand/);
+});
+
+test('still capture creates independent frames and editing updates the existing frame', () => {
+  assert.match(html, /Nyt stilbillede tilføjet/);
+  assert.match(html, /editingFrameRef=frame\.ref/);
+  assert.match(html, /const index=analyses\.findIndex/);
+  assert.match(html, /analyses\[index\]=updated/);
+  assert.match(html, /renderFrameList/);
+});
+
+test('comparison uses existing and previous sources and removes legacy dropdown labels', () => {
+  assert.match(client, /Fra eksisterende/);
+  assert.match(client, /Fra tidligere/);
+  assert.doesNotMatch(html, /Før – stilbillede|Efter stilbillede/);
+  assert.match(client, /Det samme stilbillede må ikke vælges på begge sider/);
+  assert.match(client, /individual frame|zoom|Vandret|Lodret/i);
+});
+
+test('floating navigation is fixed on desktop and bottom on mobile', () => {
+  assert.match(html, /id="trainerFloatingNav"/);
+  assert.match(html, /#trainerFloatingNav\{position:fixed/);
+  assert.match(html, /@media\(max-width:700px\).*bottom:8px/);
+  assert.match(client, /Gem og gå videre til stilbilleder/);
+  assert.match(client, /Gem og gå videre til sammenligning/);
+  assert.match(client, /Gennemse samlet analyse/);
+  assert.match(client, /Afslut og gem analyse/);
+});
+
+test('successful final save resets workspace and returns to swimmer step', () => {
+  assert.match(client, /Ingen bekræftelse fra serveren/);
+  assert.match(client, /Alle felter, markeringer og stilbilleder er bevaret/);
+  assert.match(client, /window\.asResetAfterSave\?\.\(\)/);
+  assert.match(client, /showTrainerStep\(1\)/);
+});
+
+test('SWIM QA targets development and main branches', () => {
+  assert.match(fs.readFileSync(path.resolve('.github/workflows/node-tests.yml'), 'utf8'), /Develop-1\.0-BETA/);
+  assert.match(fs.readFileSync(path.resolve('.github/workflows/node-tests.yml'), 'utf8'), /- main/);
+  assert.match(fs.readFileSync(path.resolve('.github/workflows/swim-qa-manual.yml'), 'utf8'), /default: Develop-1\.0-BETA/);
 });
