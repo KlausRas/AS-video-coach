@@ -17,6 +17,8 @@ if (location.pathname === '/app') {
   let cameraRecorder = null;
   let cameraChunks = [];
   let cameraRecordedFile = null;
+  let editingAnalysisRef = null;
+  let editingBaseVersion = 0;
   const completedTrainerSteps = new Set();
 
   window.asSelectedVideoId = () => videoId;
@@ -188,15 +190,17 @@ if (location.pathname === '/app') {
       if (element) element.hidden = true;
     }
 
-    if (step === 1) $('accountPanel').hidden = false;
-    if (step === 2) {
+    if (step === 1) {
       $('accountPanel').hidden = false;
       $('videoChoiceSection').hidden = false;
       $('uploadSection').hidden = false;
     }
-    if (step === 3) {
+    if (step === 2) {
       $('videoSection').hidden = false;
       $('drawSection').hidden = false;
+    }
+    if (step === 3) {
+      $('videoSection').hidden = false;
       $('measureSection').hidden = false;
     }
     if (step === 4) {
@@ -441,6 +445,30 @@ if (location.pathname === '/app') {
       .filter(analysis => analysis.swimmerRef === selected)
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 
+    const startEditing = analysis => {
+      if (me.role !== 'trainer' || !me.approved) return;
+      editingAnalysisRef = analysis.ref;
+      editingBaseVersion = Number.isInteger(analysis.version) ? analysis.version : 1;
+      activeSwimmerRef = analysis.swimmerRef;
+      if ($('person')) $('person').value = analysis.swimmerRef || '';
+      videoId = analysis.videoRef || null;
+      const fields = {
+        comment: analysis.frames?.[0]?.comment || analysis.comment || '',
+        worksWell: analysis.worksWell || '',
+        improve: analysis.improve || '',
+        nextFocus: analysis.nextFocus || '',
+        overallComment: analysis.overallComment || ''
+      };
+      for (const [id, value] of Object.entries(fields)) {
+        if ($(id)) $(id).value = value;
+      }
+      if (typeof window.asSetEditingAnalysis === 'function') {
+        window.asSetEditingAnalysis(analysis);
+      }
+      say('Redigerer eksisterende analyse. Gem analyse opdaterer den samme analyse-ID.');
+      showTrainerStep(2);
+    };
+
     const openDetail = async analysis => {
       if (me.role === 'swimmer' && analysis.status === 'Ny') {
         try {
@@ -529,6 +557,12 @@ if (location.pathname === '/app') {
       back.type = 'button';
       back.addEventListener('click', renderSaved);
       detail.append(back);
+      if (me.role === 'trainer' && me.approved) {
+        const edit = createElement('button', 'Rediger analyse');
+        edit.type = 'button';
+        edit.addEventListener('click', () => startEditing(analysis));
+        detail.append(edit);
+      }
       host.append(detail);
     };
     window.asOpenSavedAnalysis = openDetail;
@@ -560,6 +594,12 @@ if (location.pathname === '/app') {
           open.type = 'button';
           open.addEventListener('click', () => openDetail(analysis));
           body.append(open);
+          if (me.role === 'trainer' && me.approved) {
+            const edit = createElement('button', 'Rediger analyse');
+            edit.type = 'button';
+            edit.addEventListener('click', () => startEditing(analysis));
+            body.append(edit);
+          }
           card.append(body);
           grid.append(card);
         }
@@ -1475,13 +1515,22 @@ if (location.pathname === '/app') {
         events: analysis.events || [],
         frames: analysis.frames || [],
         comparisons: analysis.comparisons || [],
+        baseVersion: editingBaseVersion,
+        preserveExistingFrames: Boolean(editingAnalysisRef),
         image: analysis.image
       };
-
-      const result = await api('/api/analyses', {
-        method: 'POST',
+      if (!window.asSaveIdempotencyKey) {
+        window.asSaveIdempotencyKey = crypto.randomUUID();
+      }
+      const isEdit = Boolean(editingAnalysisRef);
+      const route = isEdit
+        ? `/api/analyses/${encodeURIComponent(editingAnalysisRef)}`
+        : '/api/analyses';
+      const result = await api(route, {
+        method: isEdit ? 'PUT' : 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Idempotency-Key': window.asSaveIdempotencyKey
         },
         body: JSON.stringify(payload)
       });
@@ -1492,6 +1541,9 @@ if (location.pathname === '/app') {
       );
 
       await loadSaved();
+      editingAnalysisRef = null;
+      editingBaseVersion = 0;
+      window.asSaveIdempotencyKey = null;
       return {saved: true, analysis: result.analysis};
     } catch (error) {
       say('Analysen blev ikke gemt: ' + error.message);
@@ -2286,6 +2338,18 @@ if (location.pathname === '/app') {
   $('openComparisonStep')?.addEventListener('click', () => {
     completedTrainerSteps.add(3);
     showTrainerStep(4);
+  });
+  $('saveAndDataStep')?.addEventListener('click', () => {
+    completedTrainerSteps.add(2);
+    showTrainerStep(3);
+  });
+  $('saveAndCompareStep')?.addEventListener('click', () => {
+    completedTrainerSteps.add(3);
+    showTrainerStep(4);
+  });
+  $('reviewAnalysisStep')?.addEventListener('click', () => {
+    completedTrainerSteps.add(4);
+    showTrainerStep(5);
   });
   $('skipComparisonStep')?.addEventListener('click', () => {
     completedTrainerSteps.add(4);
