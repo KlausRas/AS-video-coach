@@ -165,6 +165,7 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   );
   await page.reload();
   const reloadedAnalyses = await (await analysesLoaded).json();
+  expect(reloadedAnalyses.analyses).toHaveLength(1);
   expect(reloadedAnalyses.analyses.find(analysis => analysis.ref === analysisRef)?.status).toBe('Arkiveret');
   await page.locator('#swimmerAnalysesTab').click();
   const archivedCard = page.locator('#savedAnalyses .analysis-card').first();
