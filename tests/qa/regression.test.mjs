@@ -85,13 +85,14 @@ test('frame completion resets all frame-specific fields', () => {
   assert.match(html, /base=null;marks=\[\]/);
 });
 
-test('trainer workflow has five separate tabs and intermediate navigation', () => {
-  assert.match(html, /1 Video og svømmer/);
-  assert.match(html, /2 Stilbilleder/);
+test('trainer workflow has six separate tabs and intermediate navigation', () => {
+  assert.match(html, /1 Vælg svømmer/);
+  assert.match(html, /2 Vælg eller upload video/);
   assert.match(html, /3 Svømmedata/);
-  assert.match(html, /4 Sammenligning/);
-  assert.match(html, /5 Gem analyse/);
-  assert.match(html, /Gem og gå videre til svømmedata/);
+  assert.match(html, /4 Stilbilleder/);
+  assert.match(html, /5 Sammenligning/);
+  assert.match(html, /6 Afslut analyse/);
+  assert.match(html, /Gem og gå videre til stilbilleder/);
   assert.match(html, /Gem og gå videre til sammenligning/);
   assert.match(html, /Gennemse samlet analyse/);
 });
