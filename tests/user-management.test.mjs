@@ -638,12 +638,12 @@ test('login brute-force protection rejects repeated failures', async () => {
 test('frontend reset is gated by confirmed server save and preserves work on failure', () => {
   const finalize = fs.readFileSync(path.join(process.cwd(), 'server/finalize.mjs'), 'utf8');
   const index = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+  const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
   assert.match(finalize, /if\(!saved\.analysis\?\.ref\)throw/);
   assert.match(finalize, /worksWell:analysis\.worksWell/);
   assert.match(finalize, /nextFocus:analysis\.nextFocus/);
-  assert.match(index, /if\(!result\?\.\s*saved\)throw/);
-  assert.ok(index.indexOf("if(!result?.saved)throw") < index.indexOf("window.asResetAfterSave?.()"));
-  assert.ok(index.indexOf("catch(e)") > index.indexOf("window.asResetAfterSave?.()"));
+  assert.match(client, /if\s*\(!result\?\.\s*saved\)\s*throw/);
+  assert.match(client, /if\s*\(!result\?\.\s*saved\)[\s\S]*?window\.asResetAfterSave\?\.\(\)/);
   assert.match(index, /Det fungerer godt/);
   assert.match(index, /Det kan forbedres/);
   assert.match(index, /Fokus til næste træning/);

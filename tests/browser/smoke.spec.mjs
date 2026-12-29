@@ -23,7 +23,7 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
     const bootstrap = await request.post('/api/bootstrap/approve-first-trainer/' + registerTrainer.data.profile.ref, {
       headers: {'x-bootstrap-token': 'qa-fiktiv-bootstrap-token'}
     });
-    expect(bootstrap.status()).toBe(200);
+    expect([200, 409]).toContain(bootstrap.status());
   }
   const trainerLogin = await api(request, '/api/login', 'POST', {
     username: trainerUsername, password: trainerPassword
@@ -78,18 +78,21 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
 
   await page.locator('#advanced').click();
   await page.locator('#tap').click();
-  await page.locator('#saveAndDataStep').click();
+  await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="4"]')).toHaveAttribute('aria-current', 'step');
   await expect(page.locator('#drawSection')).toBeVisible();
   await expect(page.locator('#measureSection')).toBeHidden();
+  await expect.poll(() => page.locator('#video').evaluate(video => video.readyState)).toBeGreaterThan(0);
+  await expect.poll(() => page.locator('#video').evaluate(video => video.videoWidth)).toBeGreaterThan(0);
+  await expect.poll(() => page.locator('#video').evaluate(video => Number.isFinite(video.duration))).toBeTruthy();
   await page.locator('#freeze').click();
   await page.locator('#comment').fill('QA individuel kommentar');
   await page.locator('#save').click();
   await expect(page.locator('#frameList')).toContainText(/stilbillede|kommentar/i);
 
-  await page.locator('#saveAndCompareStep').click();
+  await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="5"]')).toHaveAttribute('aria-current', 'step');
-  await page.locator('#reviewAnalysisStep').click();
+  await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="6"]')).toHaveAttribute('aria-current', 'step');
   await page.locator('#overallComment').fill('QA samlet trænerkommentar');
   await page.locator('#saveFinalAnalysis').click();

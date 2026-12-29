@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import fs from 'node:fs';
 
 test('portal loads without JavaScript text at the bottom', async ({page}) => {
   await page.goto('/portal');
@@ -9,4 +10,20 @@ test('health endpoint is available and no beta-test-data is used', async ({reque
   const health = await request.get('/api/health');
   expect(health.ok()).toBeTruthy();
   await expect(await health.json()).toMatchObject({ok: true});
+});
+
+test('trainer workflow markup has six steps and floating navigation', async () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  expect((html.match(/data-step="/g) || []).length).toBeGreaterThanOrEqual(6);
+  expect(html).toContain('id="trainerFloatingNav"');
+  expect(html).toContain('Nulstil tagregistreringer');
+  expect(html).toContain('Nulstil løbshændelser');
+  expect(html).toContain('Nulstil alle svømmedata');
+});
+
+test('legacy comparison dropdown labels are removed', async () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  expect(html).not.toContain('Før – stilbillede');
+  expect(html).not.toContain('Efter stilbillede');
+  expect(html).toContain('Afslut og gem analyse');
 });

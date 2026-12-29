@@ -103,26 +103,80 @@ if (location.pathname === '/app') {
     const swimmer = swimmers.find(item => item.ref === activeSwimmerRef);
     const video = archiveVideos.find(item => item.ref === videoId);
     const analysis = window.asLatestAnalysis?.();
+    const metrics = analysis?.metrics;
+    const strokes = Array.isArray(analysis?.strokes) ? analysis.strokes : [];
+    const events = Array.isArray(analysis?.events) ? analysis.events : [];
+    const tagCount = strokes.length;
+    const averageTagFrequency = tagCount >= 2
+      ? (tagCount - 1) * 60 / (strokes[tagCount - 1] - strokes[0])
+      : null;
     const fields = [
       ['Svømmer', swimmer?.name || personSelect.options[personSelect.selectedIndex]?.text || 'Ikke valgt'],
       ['Hold', swimmer?.team || 'Ikke angivet'],
       ['Video', video?.title || 'Ikke valgt'],
       ['Videodato', video ? formatDate(video.createdAt) : 'Ikke angivet'],
-      ['Kommentar', analysis?.comment || 'Ingen teknisk kommentar'],
-      ['Det fungerer godt', analysis?.worksWell || 'Ikke angivet'],
-      ['Forbedringsområder', analysis?.improve || 'Ikke angivet'],
-      ['Fokus', analysis?.nextFocus || 'Ikke angivet'],
-      ['Målinger', analysis?.metrics ? JSON.stringify(analysis.metrics) : 'Ingen målinger'],
-      ['Markeringer', String(analysis?.markCount || 0)],
-      ['Stilbilleder', String(analysis?.frames?.length || (analysis ? 1 : 0))],
+      ['Tag', tagCount ? `${tagCount} registreringer` : 'Ingen tag'],
+      ['Tagfrekvens', metrics?.rate !== undefined
+        ? `${metrics.rate.toFixed(2)} cyklusser/min`
+        : averageTagFrequency !== null && Number.isFinite(averageTagFrequency)
+          ? `${averageTagFrequency.toFixed(2)} cyklusser/min`
+          : 'Ikke målt'],
+      ['Taglængde', metrics?.length !== null && metrics?.length !== undefined
+        ? `${metrics.length.toFixed(2)} m/cyklus` : 'Ikke målt'],
+      ['Hastighed', metrics?.speed !== null && metrics?.speed !== undefined
+        ? `${metrics.speed.toFixed(2)} m/s` : 'Ikke målt'],
+      ['Start', events.find(event => event.type === 'start') ? `${events.find(event => event.type === 'start').t.toFixed(2)} s` : 'Ikke registreret'],
+      ['Breakout', events.find(event => event.type === 'breakout') ? `${events.find(event => event.type === 'breakout').t.toFixed(2)} s` : 'Ikke registreret'],
+      ['Vendinger', events.filter(event => event.type === 'turn').map(event => `${event.t.toFixed(2)} s`).join(', ') || 'Ingen'],
+      ['Indslag', events.find(event => event.type === 'finish') ? `${events.find(event => event.type === 'finish').t.toFixed(2)} s` : 'Ikke registreret'],
+      ['Markeringer', String((analysis?.frames || []).reduce((sum, frame) => sum + (frame.marks?.length || 0), 0))],
+      ['Stilbilleder', String(analysis?.frames?.length || 0)],
       ['Sammenligninger', String(analysis?.comparisons?.length || 0)],
-      ['Samlet trænerkommentar', analysis?.overallComment || 'Ingen samlet kommentar']
+      ['Samlet trænerbemærkning', analysis?.overallComment || 'Ingen samlet kommentar']
     ];
     const dl = document.createElement('dl');
     for (const [label, value] of fields) {
       dl.append(createElement('dt', label), createElement('dd', value));
     }
     host.replaceChildren(dl);
+    if (Array.isArray(analysis?.frames)) {
+      const heading = createElement('h3', 'Stilbilleder');
+      host.append(heading);
+      const grid = createElement('div', undefined, 'analysis-card-grid');
+      analysis.frames.forEach((frame, index) => {
+        const card = createElement('article', undefined, 'analysis-card');
+        if (frame.image) {
+          const image = document.createElement('img');
+          image.src = frame.image;
+          image.alt = `Stilbillede ${index + 1}`;
+          card.append(image);
+        }
+        const body = createElement('div', undefined, 'analysis-card-body');
+        body.append(
+          createElement('h4', `Stilbillede ${index + 1}${frame.time !== null ? ` · ${Number(frame.time).toFixed(2)} s` : ''}`),
+          createElement('p', frame.comment || 'Ingen individuel kommentar'),
+          createElement('p', `Markeringer: ${frame.marks?.length || 0} · Vinkelmålinger: ${(frame.marks || []).filter(mark => mark.kind === 'angle').length}`)
+        );
+        card.append(body);
+        grid.append(card);
+      });
+      host.append(grid);
+    }
+    if (Array.isArray(analysis?.comparisons) && analysis.comparisons.length) {
+      host.append(createElement('h3', 'Sammenligninger'));
+      const grid = createElement('div', undefined, 'analysis-card-grid');
+      analysis.comparisons.forEach((comparison, index) => {
+        const card = createElement('article', undefined, 'analysis-card');
+        const body = createElement('div', undefined, 'analysis-card-body');
+        body.append(
+          createElement('h4', `Sammenligning ${index + 1}`),
+          createElement('p', comparison.comment || 'Ingen sammenligningskommentar')
+        );
+        card.append(body);
+        grid.append(card);
+      });
+      host.append(grid);
+    }
   }
 
   function trainerWorkflowStorageKey() {
@@ -179,6 +233,22 @@ if (location.pathname === '/app') {
     if (step === 6) completedTrainerSteps.add(5);
 
     trainerWorkflowStep = step;
+    const floating = $('trainerFloatingNav');
+    if (floating) {
+      floating.hidden = false;
+      const next = $('trainerFloatingNavNext');
+      const back = $('trainerFloatingNavBack');
+      const labels = {
+        1: 'Vælg svømmer',
+        2: 'Gem og gå videre til svømmedata',
+        3: 'Gem og gå videre til stilbilleder',
+        4: 'Gem og gå videre til sammenligning',
+        5: 'Gennemse samlet analyse',
+        6: 'Afslut og gem analyse'
+      };
+      if (next) next.textContent = labels[step];
+      if (back) back.hidden = step === 1;
+    }
     const ids = [
       'accountPanel', 'videoChoiceSection', 'uploadSection',
       'videoSection', 'drawSection', 'measureSection',
@@ -192,6 +262,7 @@ if (location.pathname === '/app') {
 
     if (step === 1) {
       $('accountPanel').hidden = false;
+      if ($('accountHeading')) $('accountHeading').textContent = 'Vælg svømmer';
       $('swimmerChooser').hidden = false;
       $('archiveControls').hidden = true;
       $('videoCards').hidden = true;
@@ -201,6 +272,8 @@ if (location.pathname === '/app') {
     }
     if (step === 2) {
       $('accountPanel').hidden = false;
+      if ($('accountHeading')) $('accountHeading').textContent =
+        `Aktuel svømmer: ${currentSwimmerName()}`;
       $('swimmerChooser').hidden = true;
       $('archiveControls').hidden = false;
       $('videoCards').hidden = false;
@@ -679,21 +752,21 @@ if (location.pathname === '/app') {
     panel.append(createElement('h3', 'Sammenligning af stilbilleder'));
 
     const comparisonModes = createElement('div', undefined, 'compare-mode');
-    const currentMode = createElement('button', 'Fra den aktuelle analyse');
+    const currentMode = createElement('button', 'Fra eksisterende');
     currentMode.id = 'comparisonModeCurrent';
     currentMode.className = 'active';
-    const previousMode = createElement('button', 'Med tidligere analyse');
+    const previousMode = createElement('button', 'Fra tidligere');
     previousMode.id = 'comparisonModePrevious';
     comparisonModes.append(currentMode, previousMode);
     panel.append(comparisonModes);
 
     const currentSection = createElement('div');
     const currentSelectors = createElement('div', undefined, 'compare-selectors');
-    const currentBeforeLabel = createElement('label', 'FØR – stilbillede');
+    const currentBeforeLabel = createElement('label', 'Første stilbillede');
     const currentBeforeSelect = document.createElement('select');
     currentBeforeSelect.id = 'currentComparisonBefore';
     currentBeforeLabel.append(currentBeforeSelect);
-    const currentAfterLabel = createElement('label', 'EFTER – stilbillede');
+    const currentAfterLabel = createElement('label', 'Andet stilbillede');
     const currentAfterSelect = document.createElement('select');
     currentAfterSelect.id = 'currentComparisonAfter';
     currentAfterLabel.append(currentAfterSelect);
@@ -924,6 +997,7 @@ if (location.pathname === '/app') {
       currentMode.classList.add('active');
       previousMode.classList.remove('active');
       currentSection.hidden = false;
+      currentAfterSelect.closest('label').hidden = false;
       previousSection.hidden = true;
       renderComparison();
     });
@@ -931,7 +1005,8 @@ if (location.pathname === '/app') {
       comparisonMode = 'previous';
       previousMode.classList.add('active');
       currentMode.classList.remove('active');
-      currentSection.hidden = true;
+      currentSection.hidden = false;
+      currentAfterSelect.closest('label').hidden = true;
       previousSection.hidden = false;
       refreshPreviousFrames();
       renderComparison();
@@ -2159,10 +2234,10 @@ if (location.pathname === '/app') {
         $('archive').value = selectedVideo.ref;
         $('analysisVideo').value = selectedVideo.ref;
         await openArchiveVideo(false);
-        showTrainerStep(workflowState.step, false);
+        showTrainerStep(1, false);
       } else {
         if (activeSwimmerRef) completedTrainerSteps.add(1);
-        showTrainerStep(activeSwimmerRef ? Math.min(workflowState.step, 2) : 1, false);
+        showTrainerStep(1, false);
       }
     }
 
@@ -2242,6 +2317,9 @@ if (location.pathname === '/app') {
     renderSaved();
     renderArchive();
     say('Svømmer valgt. Vælg eller upload en video som næste trin.');
+  });
+  $('statusSwitchSwimmer')?.addEventListener('click', () => {
+    $('switchSwimmer')?.click();
   });
   $('switchSwimmer')?.addEventListener('click', () => {
     if ((window.asLatestAnalysis?.() || window.asHasUnsavedWork?.()) &&
@@ -2375,6 +2453,33 @@ if (location.pathname === '/app') {
     showTrainerStep(6);
   });
 
+  $('trainerFloatingNavBack')?.addEventListener('click', () => {
+    showTrainerStep(Math.max(1, trainerWorkflowStep - 1));
+  });
+  $('trainerFloatingNavNext')?.addEventListener('click', () => {
+    if (trainerWorkflowStep === 1) {
+      if (!activeSwimmerRef) {
+        $('chooseSwimmer')?.click();
+      } else {
+        showTrainerStep(2);
+      }
+    } else if (trainerWorkflowStep === 2) {
+      if (!videoId) say('Vælg eller upload en video først.');
+      else showTrainerStep(3);
+    } else if (trainerWorkflowStep === 3) {
+      completedTrainerSteps.add(3);
+      showTrainerStep(4);
+    } else if (trainerWorkflowStep === 4) {
+      completedTrainerSteps.add(4);
+      showTrainerStep(5);
+    } else if (trainerWorkflowStep === 5) {
+      completedTrainerSteps.add(5);
+      showTrainerStep(6);
+    } else {
+      $('saveFinalAnalysis')?.click();
+    }
+  });
+
   $('trainerProgress')?.addEventListener('click', event => {
     const button = event.target.closest('[data-step]');
     if (!button) return;
@@ -2442,6 +2547,7 @@ if (location.pathname === '/app') {
       completedTrainerSteps.add(4);
       updateTrainerProgress();
       videoId = null;
+      showTrainerStep(1);
     } catch (error) {
       $('saveFinalStatus').textContent =
         'Analysen blev ikke gemt: ' + error.message +
