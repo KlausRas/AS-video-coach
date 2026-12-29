@@ -7,7 +7,32 @@ import {countIncompleteNodeTests} from './node-results.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const qaDir = path.join(root, 'qa-results');
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swim-qa-'));
+function createQaDataDir() {
+  const configured = process.env.AS_DATA_DIR;
+  if (!configured) return fs.mkdtempSync(path.join(os.tmpdir(), 'swim-qa-'));
+
+  const tempRootPath = path.resolve(os.tmpdir());
+  const tempRoot = fs.realpathSync(tempRootPath);
+  const dataDir = path.resolve(configured);
+  const productionDir = path.resolve('/var/data');
+  if (dataDir === productionDir || dataDir.startsWith(productionDir + path.sep)
+    || !dataDir.startsWith(tempRootPath + path.sep)) {
+    throw new Error('AS_DATA_DIR must be a dedicated directory inside the OS temporary directory and outside /var/data.');
+  }
+
+  fs.mkdirSync(dataDir, {recursive: true});
+  const resolvedDataDir = fs.realpathSync(dataDir);
+  if (resolvedDataDir === productionDir || resolvedDataDir.startsWith(productionDir + path.sep)
+    || !resolvedDataDir.startsWith(tempRoot + path.sep)) {
+    throw new Error('AS_DATA_DIR resolves outside the isolated temporary directory.');
+  }
+  if (fs.readdirSync(resolvedDataDir).length) {
+    throw new Error('AS_DATA_DIR must be empty before starting an isolated QA run.');
+  }
+  return resolvedDataDir;
+}
+
+const dataDir = createQaDataDir();
 fs.rmSync(qaDir, {recursive: true, force: true});
 fs.mkdirSync(qaDir, {recursive: true});
 
@@ -33,7 +58,13 @@ try {
 
 const server = spawn(process.execPath, ['server/server.mjs'], {
   cwd: root,
-  env: {...process.env, AS_DATA_DIR: dataDir, AS_BOOTSTRAP_TOKEN: 'qa-fiktiv-bootstrap-token', PORT: '8787'},
+  env: {
+    ...process.env,
+    AS_DATA_DIR: dataDir,
+    AS_BOOTSTRAP_TOKEN: 'qa-fiktiv-bootstrap-token',
+    AS_HOST: '127.0.0.1',
+    PORT: '8787'
+  },
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let serverLog = '';
@@ -135,5 +166,13 @@ fs.writeFileSync(path.join(qaDir, 'summary.json'), JSON.stringify({
 }, null, 2));
 
 console.log(report);
-fs.rmSync(dataDir, {recursive: true, force: true});
+const tempRoot = fs.realpathSync(os.tmpdir());
+const resolvedDataDir = fs.realpathSync(dataDir);
+if (resolvedDataDir.startsWith(tempRoot + path.sep)
+  && !resolvedDataDir.startsWith(path.resolve('/var/data') + path.sep)
+  && resolvedDataDir !== path.resolve('/var/data')) {
+  fs.rmSync(resolvedDataDir, {recursive: true, force: true});
+} else {
+  throw new Error('Refusing to remove QA data outside the isolated temporary directory.');
+}
 process.exitCode = failed > 0 || !healthy || !nodeCountsComplete || nodeResult.status !== 0 ? 1 : 0;

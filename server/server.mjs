@@ -1314,6 +1314,6 @@ export function createServer() {
 const direct = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
 if (direct) {
   const port = Number(process.env.PORT || 8787);
-  const host = process.env.PORT ? '0.0.0.0' : '127.0.0.1';
+  const host = process.env.AS_HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
   createServer().listen(port, host, () => console.log(`API listening on ${host}:${port}`));
 }

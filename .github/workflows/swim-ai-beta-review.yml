@@ -1,0 +1,155 @@
+name: SWIM AI Beta Review
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swim-ai-beta-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Isolated beta review
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    env:
+      TMPDIR: ${{ runner.temp }}
+      AS_DATA_DIR: ${{ runner.temp }}/swim-ai-beta-review-data
+      AS_BOOTSTRAP_TOKEN: synthetic-ai-beta-review-bootstrap-token
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        timeout-minutes: 2
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee "$RUNNER_TEMP/swim-review-install.log"
+
+      - name: Verify isolated data path and preinstalled browsers
+        id: browsers
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          mkdir -p "$AS_DATA_DIR"
+          data_path="$(realpath -m "$AS_DATA_DIR")"
+          production_path="$(realpath -m /var/data)"
+          case "$data_path" in
+            "$production_path"|"$production_path"/*)
+              echo "::error::Refusing to use the production data path."
+              exit 1
+              ;;
+          esac
+          case "$data_path" in
+            "$(realpath -m "$RUNNER_TEMP")"/*) ;;
+            *)
+              echo "::error::Test data must be contained in the runner temporary directory."
+              exit 1
+              ;;
+          esac
+          export PLAYWRIGHT_IMAGE_VERSION=1.66.1
+          timeout --signal=TERM --kill-after=10s 90s node <<'NODE'
+          const {version} = require('@playwright/test/package.json');
+          if (version !== process.env.PLAYWRIGHT_IMAGE_VERSION) {
+            throw new Error(`Playwright ${version} does not match browser image ${process.env.PLAYWRIGHT_IMAGE_VERSION}`);
+          }
+          const {chromium, webkit} = require('@playwright/test');
+          (async () => {
+            for (const [name, type] of Object.entries({chromium, webkit})) {
+              const browser = await type.launch();
+              await browser.close();
+              console.log(`${name} is ready`);
+            }
+          })().catch(error => {
+            console.error('Browser environment error:', error);
+            process.exitCode = 1;
+          });
+          NODE
+
+      - name: Run isolated SWIM QA
+        id: qa
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          timeout --signal=TERM --kill-after=10s 420s npm run qa 2>&1 | tee "$RUNNER_TEMP/swim-review-qa.log"
+
+      - name: Generate ten-perspective evidence reports
+        id: report
+        if: always()
+        env:
+          QA_OUTCOME: ${{ steps.qa.outcome }}
+          BROWSER_OUTCOME: ${{ steps.browsers.outcome }}
+        run: |
+          mkdir -p qa-results
+          if [ -f "$RUNNER_TEMP/swim-review-qa.log" ]; then
+            cp "$RUNNER_TEMP/swim-review-qa.log" qa-results/qa-run.log
+          fi
+          if [ -f "$RUNNER_TEMP/swim-review-install.log" ]; then
+            cp "$RUNNER_TEMP/swim-review-install.log" qa-results/install.log
+          fi
+          node tests/qa/generate-review-board-report.mjs
+
+      - name: Validate report completeness and test outcomes
+        if: always()
+        env:
+          QA_OUTCOME: ${{ steps.qa.outcome }}
+          BROWSER_OUTCOME: ${{ steps.browsers.outcome }}
+          REPORT_OUTCOME: ${{ steps.report.outcome }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          try {
+            const summary = JSON.parse(fs.readFileSync('qa-results/review-board/summary.json', 'utf8'));
+            const report = fs.readFileSync('qa-results/SWIM_ANALYTICS_BETA_EXPERT_REVIEW_REPORT.md', 'utf8');
+            if (summary.personaCount !== 10) throw new Error('The report must contain all ten perspectives.');
+            if (process.env.QA_OUTCOME !== 'success' || process.env.BROWSER_OUTCOME !== 'success') {
+              throw new Error('QA or browser preparation did not complete successfully.');
+            }
+            if (process.env.REPORT_OUTCOME !== 'success') throw new Error('Report generation did not succeed.');
+            if (summary.status !== 'BESTÅET') throw new Error(`Review result is ${summary.status}.`);
+            if (!report.includes('Tests, der ikke kunne gennemføres')) throw new Error('Incomplete-test section is missing.');
+          } catch (error) {
+            console.error(`::error::${error.message}`);
+            process.exitCode = 1;
+          }
+          NODE
+
+      - name: Upload review report, test results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: swim-ai-beta-review-${{ github.run_id }}
+          path: qa-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Remove isolated test data
+        if: always()
+        run: |
+          set -euo pipefail
+          data_path="$(realpath -m "$AS_DATA_DIR")"
+          temp_root="$(realpath -m "$RUNNER_TEMP")"
+          case "$data_path" in
+            "$temp_root"/*) rm -rf -- "$data_path" ;;
+            *)
+              echo "::error::Refusing cleanup outside the runner temporary directory."
+              exit 1
+              ;;
+          esac
