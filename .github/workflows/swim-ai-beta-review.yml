@@ -21,10 +21,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      TMPDIR: ${{ runner.temp }}
-      AS_DATA_DIR: ${{ runner.temp }}/swim-ai-beta-review-data
-      AS_BOOTSTRAP_TOKEN: synthetic-ai-beta-review-bootstrap-token
     steps:
       - name: Check out selected branch
         uses: actions/checkout@v5
@@ -46,6 +42,10 @@ jobs:
       - name: Verify isolated data path and preinstalled browsers
         id: browsers
         timeout-minutes: 2
+        env:
+          TMPDIR: ${{ runner.temp }}
+          AS_DATA_DIR: ${{ runner.temp }}/swim-ai-beta-review-data
+          AS_BOOTSTRAP_TOKEN: synthetic-ai-beta-review-bootstrap-token
         run: |
           set -euo pipefail
           mkdir -p "$AS_DATA_DIR"
@@ -86,6 +86,10 @@ jobs:
       - name: Run isolated SWIM QA
         id: qa
         timeout-minutes: 8
+        env:
+          TMPDIR: ${{ runner.temp }}
+          AS_DATA_DIR: ${{ runner.temp }}/swim-ai-beta-review-data
+          AS_BOOTSTRAP_TOKEN: synthetic-ai-beta-review-bootstrap-token
         run: |
           set -o pipefail
           timeout --signal=TERM --kill-after=10s 420s npm run qa 2>&1 | tee "$RUNNER_TEMP/swim-review-qa.log"
@@ -142,6 +146,8 @@ jobs:
 
       - name: Remove isolated test data
         if: always()
+        env:
+          AS_DATA_DIR: ${{ runner.temp }}/swim-ai-beta-review-data
         run: |
           set -euo pipefail
           data_path="$(realpath -m "$AS_DATA_DIR")"
