@@ -44,7 +44,12 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
 
   await expect(page.locator('#trainerProgress')).toBeVisible();
   await expect(page.locator('#trainerProgress button')).toHaveText([
-    '1 Video og svømmer', '2 Stilbilleder', '3 Svømmedata', '4 Sammenligning', '5 Gem analyse'
+    '1 Vælg svømmer',
+    '2 Vælg eller upload video',
+    '3 Svømmedata',
+    '4 Stilbilleder',
+    '5 Sammenligning',
+    '6 Afslut analyse'
   ]);
 
   await page.locator('#person').selectOption(registerSwimmer.data.profile.ref);
@@ -57,8 +62,10 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   await page.locator('#videoTitle').fill('QA syntetisk bevægelsesvideo');
   await page.locator('#uploadVideo').click();
   await expect(page.locator('#videoSection')).toBeVisible();
-  await page.locator('#trainerProgress [data-step="2"]').click();
-  await expect(page.locator('#drawSection')).toBeVisible();
+  await expect(page.locator('#trainerProgress [data-step="3"]')).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('#measureSection')).toBeVisible();
+  await expect(page.locator('#drawSection')).toBeHidden();
+  await expect(page.locator('#freeze')).toBeHidden();
   await page.locator('#playPause').click();
   await expect(page.locator('#video')).toBeVisible();
   await page.locator('#videoScrub').evaluate((element) => {
@@ -70,15 +77,20 @@ test('trainer navigation, swimmer selection, video controls and analysis save', 
   await page.locator('#rotateReset').click();
 
   await page.locator('#advanced').click();
+  await page.locator('#tap').click();
+  await page.locator('#saveAndDataStep').click();
+  await expect(page.locator('#trainerProgress [data-step="4"]')).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('#drawSection')).toBeVisible();
+  await expect(page.locator('#measureSection')).toBeHidden();
   await page.locator('#freeze').click();
   await page.locator('#comment').fill('QA individuel kommentar');
   await page.locator('#save').click();
   await expect(page.locator('#frameList')).toContainText(/stilbillede|kommentar/i);
 
-  await page.locator('#saveAndDataStep').click();
-  await expect(page.locator('#measureSection')).toBeVisible();
   await page.locator('#saveAndCompareStep').click();
-  await page.getByRole('button', {name: 'Fortsæt til gem analyse'}).click();
+  await expect(page.locator('#trainerProgress [data-step="5"]')).toHaveAttribute('aria-current', 'step');
+  await page.locator('#reviewAnalysisStep').click();
+  await expect(page.locator('#trainerProgress [data-step="6"]')).toHaveAttribute('aria-current', 'step');
   await page.locator('#overallComment').fill('QA samlet trænerkommentar');
   await page.locator('#saveFinalAnalysis').click();
   await expect(page.locator('#saveFinalStatus')).toContainText('Analyse gemt på serveren');

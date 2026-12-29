@@ -52,8 +52,8 @@ test('trainer workspace uses the required section order', () => {
   const draw = html.indexOf('id="drawSection"');
   const measure = html.indexOf('id="measureSection"');
   assert.ok(account < choice && choice < upload && upload < video);
-  assert.ok(video < draw && draw < measure);
-  assert.ok(measure < html.indexOf('4. Analysehistorik'));
+  assert.ok(video < measure && measure < draw);
+  assert.ok(draw < html.indexOf('5. Sammenligning'));
   assert.match(client, /comparison\.after\(archive\)/);
 });
 
@@ -96,14 +96,22 @@ test('existing analysis features remain wired', () => {
   }
 });
 
-test('approved trainer has five-step workflow and one active step', () => {
+test('approved trainer has six-step workflow and one active step', () => {
   assert.match(html, /id="trainerProgress"/);
-  for (const label of ['Vælg svømmer', 'Vælg video', 'Analysér', 'Sammenlign', 'Gem analyse']) {
+  for (const label of [
+    'Vælg svømmer',
+    'Vælg eller upload video',
+    'Svømmedata',
+    'Stilbilleder',
+    'Sammenligning',
+    'Afslut analyse'
+  ]) {
     assert.ok(html.includes(label));
   }
+  assert.equal((html.match(/data-step="/g) || []).length, 6);
   assert.match(client, /function showTrainerStep/);
   assert.match(client, /trainerWorkflowStep = step/);
-  assert.match(client, /if \(step === 3\) \{\s*\$\('videoSection'\)\.hidden = false;/);
+  assert.match(client, /if \(step === 6\)/);
   assert.match(client, /aria-current/, 'progress marks active step');
 });
 
@@ -128,7 +136,7 @@ test('legacy comparison markup cannot shadow the server comparison module', () =
   assert.match(client, /ensureComparisonUI\(\);\s*comparison\.refreshComparisonOptions\(\)/);
   assert.match(client, /'trainerAnalysisCompare',\s*'legacyAnalysisCompare'/);
   assert.match(client, /Fortsæt til gem analyse/);
-  assert.match(client, /completedTrainerSteps\.add\(4\);\s*showTrainerStep\(5\)/);
+  assert.match(client, /completedTrainerSteps\.add\(5\);\s*showTrainerStep\(6\)/);
 });
 
 test('trainer workflow restores only authorized swimmer and video selections', () => {
@@ -182,7 +190,7 @@ test('JavaScript is wrapped in script elements and playback is wired safely', ()
 
 test('multi-frame, overall comment and comparison data are persisted', () => {
   assert.match(html, /Tilføj stilbillede til analyse/);
-  assert.match(html, /Samlet trænerkommentar/);
+  assert.match(html, /Samlet trænerbemærkning/);
   assert.match(client, /Tilføj sammenligning til analyse/);
   assert.match(client, /window\.asCurrentComparisons/);
   assert.match(server, /overallComment/);
@@ -240,8 +248,35 @@ test('individual frame comments and bold overall comment are displayed separatel
 
 test('video choice headings and upload section are cleaned up', () => {
   assert.match(html, /<h2>Vælg eksisterende video<\/h2>/);
-  assert.doesNotMatch(html, /Vælg eller upload video/);
   assert.doesNotMatch(html, /<h3>Upload eller optag ny video<\/h3>/);
   assert.match(html, /<h2>Upload ny video<\/h2>/);
   assert.match(html, /Upload video/);
+});
+
+test('six-step phase visibility keeps one shared video player', () => {
+  assert.match(client, /if \(step === 3\)[\s\S]*?\$\('videoSection'\)\.hidden = false/);
+  assert.match(client, /if \(step === 4\)[\s\S]*?\$\('videoSection'\)\.hidden = false/);
+  assert.match(client, /\$\('measureSection'\)\.hidden = true/);
+  assert.match(client, /\$\('drawSection'\)\.hidden = true/);
+  assert.match(client, /\$\('freeze'\)\.hidden = true/);
+  assert.match(html, /<video id="video"/);
+  assert.equal((html.match(/<video id="video"/g) || []).length, 1);
+});
+
+test('six-step transitions preserve work and use exact actions', () => {
+  assert.match(html, /Gem og gå videre til stilbilleder/);
+  assert.match(html, /Gem og gå videre til sammenligning/);
+  assert.match(html, /Gennemse samlet analyse/);
+  assert.match(html, /Samlet trænerbemærkning/);
+  assert.match(html, /id="saveFinalAnalysis">Gem analyse</);
+  assert.match(client, /showTrainerStep\(4\)/);
+  assert.match(client, /showTrainerStep\(5\)/);
+  assert.match(client, /showTrainerStep\(6\)/);
+});
+
+test('adding a still resets all image-specific feedback and drawing state', () => {
+  assert.match(html, /\['comment','worksWell','improve','nextFocus'\]/);
+  assert.match(html, /tool='line'/);
+  assert.match(html, /b\.dataset\.tool==='line'/);
+  assert.match(html, /base=null;marks=\[\]/);
 });
