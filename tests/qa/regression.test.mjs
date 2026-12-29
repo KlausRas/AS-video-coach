@@ -48,7 +48,7 @@ test('regression: individual frame comments are retained', () => {
   assert.match(html, /Teknisk kommentar|Teknisk feedback/);
 });
 
-test('regression: swimmer progress dashboard and five-button navigation are present', () => {
+test('regression: swimmer progress dashboard and six-button navigation are present', () => {
   assert.match(client, /Min udvikling/);
   assert.match(client, /progressStrokeRate/);
   assert.match(client, /progressStrokeLength/);
@@ -56,7 +56,7 @@ test('regression: swimmer progress dashboard and five-button navigation are pres
   assert.match(client, /progressPeriod/);
   assert.match(client, /progress-compare-row/);
   assert.match(client, /Se udvikling/);
-  assert.match(client, /repeat\(5,minmax/);
+  assert.match(html, /\.swimmer-navigation\{[^}]*grid-template-columns:repeat\(6,minmax/);
 });
 
 test('regression: progress API is scoped to the selected swimmer', () => {
