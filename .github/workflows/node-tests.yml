@@ -6,7 +6,6 @@ on:
     branches:
       - main
       - develop-v0.9.13
-      - main
     types:
       - opened
       - synchronize
@@ -17,10 +16,21 @@ permissions:
   contents: read
   pull-requests: write
 
+concurrency:
+  group: swim-qa-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   qa:
     name: Automated QA and regression suite
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -35,10 +45,36 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        timeout-minutes: 2
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee "$RUNNER_TEMP/swim-qa-npm.log"
 
-      - name: Install Chromium and WebKit
-        run: npx playwright install --with-deps chromium webkit
+      - name: Prepare Chromium and WebKit
+        id: browsers
+        timeout-minutes: 5
+        env:
+          PLAYWRIGHT_IMAGE_VERSION: '1.66.1'
+        run: |
+          set -o pipefail
+          timeout --signal=TERM --kill-after=10s 270s node <<'NODE' 2>&1 | tee "$RUNNER_TEMP/swim-qa-browser-preparation.log"
+          const {version} = require('@playwright/test/package.json');
+          if (version !== process.env.PLAYWRIGHT_IMAGE_VERSION) {
+            throw new Error(`Playwright-version ${version} matcher ikke containerens ${process.env.PLAYWRIGHT_IMAGE_VERSION}`);
+          }
+          const {chromium, webkit} = require('@playwright/test');
+          (async () => {
+            for (const [name, type] of Object.entries({chromium, webkit})) {
+              console.log(`Kontrollerer ${name}: ${type.executablePath()}`);
+              const browser = await type.launch();
+              await browser.close();
+              console.log(`${name} er klar`);
+            }
+          })().catch(error => {
+            console.error('Miljøfejl under browserforberedelse:', error);
+            process.exitCode = 1;
+          });
+          NODE
 
       - name: Check JavaScript syntax
         run: |
@@ -51,6 +87,7 @@ jobs:
 
       - name: Run isolated API, regression and browser tests
         id: qa
+        timeout-minutes: 7
         env:
           TMPDIR: ${{ runner.temp }}
           AS_DATA_DIR: ${{ runner.temp }}/swim-qa-data
@@ -64,12 +101,15 @@ jobs:
         if: always()
         env:
           QA_OUTCOME: ${{ steps.qa.outcome }}
+          BROWSER_OUTCOME: ${{ steps.browsers.outcome }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           mkdir -p qa-results
-          if [ -f "$RUNNER_TEMP/swim-qa.log" ]; then
-            cp "$RUNNER_TEMP/swim-qa.log" qa-results/qa-run.log
-          fi
+          for log in swim-qa.log swim-qa-npm.log swim-qa-browser-preparation.log; do
+            if [ -f "$RUNNER_TEMP/$log" ]; then
+              cp "$RUNNER_TEMP/$log" "qa-results/$log"
+            fi
+          done
           node <<'NODE'
           const fs = require('node:fs');
           const issues = [];
@@ -79,6 +119,12 @@ jobs:
           let nodeTestsComplete = false;
           let missingBrowserProjects = 0;
           let incompleteBrowserTests = 0;
+
+          if (process.env.BROWSER_OUTCOME === 'failure' || process.env.BROWSER_OUTCOME === 'cancelled') {
+            issues.push(`Miljøfejl: browserforberedelse fejlede eller overskred tidsgrænsen (${process.env.BROWSER_OUTCOME}); tests blev ikke gennemført. Se browserforberedelsesloggen.`);
+          } else if (process.env.BROWSER_OUTCOME !== 'success') {
+            issues.push(`Browserforberedelse blev ikke gennemført (${process.env.BROWSER_OUTCOME || 'ikke startet'}); tests blev ikke gennemført.`);
+          }
 
           try {
             summary = JSON.parse(fs.readFileSync('qa-results/summary.json', 'utf8'));
@@ -181,6 +227,9 @@ jobs:
           ];
           const output = lines.join('\n');
           fs.writeFileSync('qa-results/actions-summary.md', output);
+          if (!report) {
+            fs.writeFileSync('qa-results/SWIM_ANALYTICS_QA_REPORT.md', output);
+          }
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, output);
           if (!passed) process.exitCode = 1;
           NODE

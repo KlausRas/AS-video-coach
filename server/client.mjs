@@ -148,7 +148,7 @@ if (location.pathname === '/app') {
     const fallback = {
       swimmerRef: null,
       videoRef: null,
-      step: Number.isInteger(hashStep) && hashStep >= 1 && hashStep <= 5 ? hashStep : 1,
+      step: Number.isInteger(hashStep) && hashStep >= 1 && hashStep <= 6 ? hashStep : 1,
       completedSteps: []
     };
     try {
@@ -159,10 +159,10 @@ if (location.pathname === '/app') {
       return {
         swimmerRef: typeof state.swimmerRef === 'string' ? state.swimmerRef : null,
         videoRef: typeof state.videoRef === 'string' ? state.videoRef : null,
-        step: Number.isInteger(state.step) && state.step >= 1 && state.step <= 5
+        step: Number.isInteger(state.step) && state.step >= 1 && state.step <= 6
           ? state.step : fallback.step,
         completedSteps: Array.isArray(state.completedSteps)
-          ? state.completedSteps.filter(step => Number.isInteger(step) && step >= 1 && step <= 5)
+          ? state.completedSteps.filter(step => Number.isInteger(step) && step >= 1 && step <= 6)
           : []
       };
     } catch (error) {
@@ -173,10 +173,10 @@ if (location.pathname === '/app') {
 
   function showTrainerStep(step, pushHistory = true) {
     if (!me || me.role !== 'trainer' || !me.approved) return;
-    if (!Number.isInteger(step) || step < 1 || step > 5) step = 1;
+    if (!Number.isInteger(step) || step < 1 || step > 6) step = 1;
     if (step > 1 && !activeSwimmerRef) step = 1;
     if (step > 2 && !videoId) step = 2;
-    if (step === 5) completedTrainerSteps.add(4);
+    if (step === 6) completedTrainerSteps.add(5);
 
     trainerWorkflowStep = step;
     const ids = [
@@ -192,24 +192,43 @@ if (location.pathname === '/app') {
 
     if (step === 1) {
       $('accountPanel').hidden = false;
-      $('videoChoiceSection').hidden = false;
-      $('uploadSection').hidden = false;
+      $('swimmerChooser').hidden = false;
+      $('archiveControls').hidden = true;
+      $('videoCards').hidden = true;
+      $('savedAnalysesPanel').hidden = true;
+      $('videoChoiceSection').hidden = true;
+      $('uploadSection').hidden = true;
     }
     if (step === 2) {
-      $('videoSection').hidden = false;
-      $('drawSection').hidden = false;
+      $('accountPanel').hidden = false;
+      $('swimmerChooser').hidden = true;
+      $('archiveControls').hidden = false;
+      $('videoCards').hidden = false;
+      $('savedAnalysesPanel').hidden = true;
+      $('videoChoiceSection').hidden = false;
+      $('uploadSection').hidden = false;
+      $('freeze').hidden = true;
     }
     if (step === 3) {
       $('videoSection').hidden = false;
       $('measureSection').hidden = false;
+      $('drawSection').hidden = true;
+      $('freeze').hidden = true;
+      $('drawingTools').hidden = true;
     }
     if (step === 4) {
-      $('accountPanel').hidden = false;
-      if ($('trainerAnalysisCompare')) $('trainerAnalysisCompare').hidden = false;
-      $('legacyAnalysisCompare').hidden = false;
-      ensureComparisonUI?.();
+      $('videoSection').hidden = false;
+      $('measureSection').hidden = true;
+      $('drawSection').hidden = false;
+      $('freeze').hidden = false;
+      $('drawingTools').hidden = false;
     }
     if (step === 5) {
+      $('legacyAnalysisCompare').hidden = false;
+      ensureComparisonUI?.();
+      if ($('trainerAnalysisCompare')) $('trainerAnalysisCompare').hidden = false;
+    }
+    if (step === 6) {
       $('saveStep').hidden = false;
       renderSaveSummary();
     }
@@ -2332,28 +2351,28 @@ if (location.pathname === '/app') {
       showTrainerStep(2);
       return;
     }
-    completedTrainerSteps.add(3);
+    completedTrainerSteps.add(4);
     showTrainerStep(4);
   });
   $('openComparisonStep')?.addEventListener('click', () => {
     completedTrainerSteps.add(3);
-    showTrainerStep(4);
+    showTrainerStep(5);
   });
   $('saveAndDataStep')?.addEventListener('click', () => {
-    completedTrainerSteps.add(2);
-    showTrainerStep(3);
-  });
-  $('saveAndCompareStep')?.addEventListener('click', () => {
     completedTrainerSteps.add(3);
     showTrainerStep(4);
   });
-  $('reviewAnalysisStep')?.addEventListener('click', () => {
+  $('saveAndCompareStep')?.addEventListener('click', () => {
     completedTrainerSteps.add(4);
     showTrainerStep(5);
   });
+  $('reviewAnalysisStep')?.addEventListener('click', () => {
+    completedTrainerSteps.add(5);
+    showTrainerStep(6);
+  });
   $('skipComparisonStep')?.addEventListener('click', () => {
-    completedTrainerSteps.add(4);
-    showTrainerStep(5);
+    completedTrainerSteps.add(5);
+    showTrainerStep(6);
   });
 
   $('trainerProgress')?.addEventListener('click', event => {
