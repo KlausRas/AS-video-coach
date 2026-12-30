@@ -492,6 +492,10 @@ export function createServer() {
       const url = new URL(req.url, 'http://localhost');
       const route = url.pathname;
 
+      if (req.method === 'GET' && route === '/') {
+        res.writeHead(302, {Location: '/portal'});
+        return res.end();
+      }
       if (req.method === 'GET' && route === '/app') {
         if (!user(req)) {
           res.writeHead(302, {Location: '/portal'});
