@@ -60,6 +60,21 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await page.locator('#loginSubmit').click();
   await page.waitForURL('**/app');
 
+  await expect(page.locator('#trainerStudioSelection')).toBeVisible();
+  await expect(page.locator('#coachStudioButton')).toBeVisible();
+  await expect(page.locator('#aiStudioButton')).toBeDisabled();
+  await expect(page.locator('#aiStudioButton')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('#trainerStudioSelection')).toContainText('Coming soon');
+  await capture(page, testInfo, 'trainer-studio-selection-desktop.png');
+  for (const width of [320, 375, 768, 1440]) {
+    await page.setViewportSize({width, height: width <= 375 ? 812 : 900});
+    await expect(page.locator('#trainerStudioSelection')).toBeVisible();
+    await expect(page.locator('#aiStudioButton')).toBeDisabled();
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    expect(fits, `trainer studio selection overflows at ${width}px`).toBeTruthy();
+    if (width === 320) await capture(page, testInfo, 'trainer-studio-selection-mobile.png');
+  }
+  await page.locator('#coachStudioButton').click();
   await expect(page.locator('#trainerProgress')).toBeVisible();
   await capture(page, testInfo, 'trainer-dashboard.png');
   await expect(page.locator('#trainerProgress button')).toHaveText([
