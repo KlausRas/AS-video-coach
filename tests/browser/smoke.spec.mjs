@@ -139,9 +139,10 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="5"]')).toHaveAttribute('aria-current', 'step');
   await expect(page.locator('#legacyAnalysisCompare')).toBeHidden();
-  await expect(page.locator('#currentComparisonBefore option')).toHaveCount(3);
-  await page.locator('#currentComparisonBefore').selectOption('0');
-  await page.locator('#currentComparisonAfter').selectOption('1');
+  await expect(page.locator('#compareBefore option')).toHaveCount(3);
+  await expect(page.locator('#compareAfter option')).toHaveCount(3);
+  await page.locator('#compareBefore').selectOption('current:0');
+  await page.locator('#compareAfter').selectOption('current:1');
   await expect(page.locator('#compareResult .compare-images')).toBeVisible();
   await capture(page, testInfo, 'trainer-comparison.png');
   await page.locator('#trainerFloatingNavNext').click();
