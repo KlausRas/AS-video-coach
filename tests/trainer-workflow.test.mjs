@@ -121,11 +121,23 @@ test('swimmer and video gates protect private data', () => {
   assert.match(html, /id="swimmerStatusLine"/);
 });
 
+test('post-release UX cleanup preserves headings and moves supporting sections', () => {
+  assert.match(server, /route === '\/'[\s\S]*?Location: '\/portal'/);
+  assert.match(html, /<h2>Svømmedata<\/h2>/);
+  assert.match(html, /<h2>Stilbilleder<\/h2>/);
+  assert.doesNotMatch(html, /<h2>3\. Svømmedata<\/h2>/);
+  assert.doesNotMatch(html, /<h2>4\. Stilbilleder<\/h2>/);
+  assert.ok(html.indexOf('id="testStatusSection"') > html.indexOf('id="videoChoiceSection"'));
+  assert.match(client, /testStatusSection'\)\.hidden = step !== 2/);
+  assert.match(client, /videoSection\.append\(rotationIntervals\)/);
+  assert.match(client, /videoSection\.append\(rotationInfo\)/);
+});
+
 test('history step can open comparison for selected swimmer', () => {
   assert.match(client, /function ensureComparisonUI/);
   assert.match(client, /Sammenligning af stilbilleder/);
   assert.match(client, /beforeRef === afterRef/);
-  assert.match(client, /a\.swimmerRef === selected/);
+  assert.match(client, /analysis\.swimmerRef === activeSwimmerRef/);
 });
 
 test('legacy comparison markup cannot shadow the server comparison module', () => {
@@ -210,9 +222,9 @@ test('camera recording uses MediaRecorder and falls back clearly', () => {
 test('comparison modes support current and previous frames', () => {
   assert.match(client, /comparisonModeCurrent/);
   assert.match(client, /comparisonModePrevious/);
-  assert.match(client, /currentComparisonBefore/);
-  assert.match(client, /previousComparisonAnalysis/);
-  assert.match(client, /previousComparisonFrame/);
+  assert.match(client, /beforeSelect\.id = 'compareBefore'/);
+  assert.match(client, /afterSelect\.id = 'compareAfter'/);
+  assert.doesNotMatch(client, /comparisonImage[12]Select/);
   assert.match(client, /Det samme stilbillede må ikke vælges på begge sider/);
 });
 
