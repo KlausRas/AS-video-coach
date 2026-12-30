@@ -25,7 +25,7 @@ test('legacy comparison dropdown labels are removed', async () => {
   const html = fs.readFileSync('index.html', 'utf8');
   expect(html).not.toContain('Før – stilbillede');
   expect(html).not.toContain('Efter stilbillede');
-  expect(html).toContain('Afslut og gem analyse');
+  expect(html).toContain('Gem og afslut analyse');
 });
 
 test('trainer start screen contains the Coach and disabled AI studio choices', async () => {
