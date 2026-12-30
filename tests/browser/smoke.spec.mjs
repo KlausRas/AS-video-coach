@@ -113,7 +113,7 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await page.locator('#rotateReset').click();
   await capture(page, testInfo, 'trainer-video-analysis.png');
 
-  await page.locator('#advanced').click();
+  await expect(page.locator('#advancedMeasures')).toBeVisible();
   await page.locator('#tap').click();
   await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="4"]')).toHaveAttribute('aria-current', 'step');

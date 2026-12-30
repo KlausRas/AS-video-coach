@@ -707,8 +707,8 @@ test('comparison UI preserves independent image adjustments and displays feedbac
   const client = fs.readFileSync(path.join(process.cwd(), 'server/client.mjs'), 'utf8');
   const finalize = fs.readFileSync(path.join(process.cwd(), 'server/finalize.mjs'), 'utf8');
   assert.match(client, /Sammenligning af stilbilleder/);
-  assert.match(client, /compareBefore/);
-  assert.match(client, /compareAfter/);
+  assert.match(client, /comparisonImage1Select/);
+  assert.match(client, /comparisonImage2Select/);
   assert.match(client, /Før\/efter-skyder/);
   assert.match(client, /compare-overlay/);
   assert.match(client, /Nulstil zoom og position/);
