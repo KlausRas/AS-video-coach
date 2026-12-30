@@ -145,7 +145,7 @@ test('trainer workflow restores only authorized swimmer and video selections', (
   assert.match(client, /swimmers\.find\(item => item\.ref === workflowState\.swimmerRef\)/);
   assert.match(client, /archiveVideos\.find\(video =>\s*video\.ref === workflowState\.videoRef\s*&& video\.swimmerRef === activeSwimmerRef/);
   assert.match(client, /if \(selectedVideo && activeSwimmerRef\)/);
-  assert.match(client, /await openArchiveVideo\(false\);\s*showTrainerStep\(1, false\)/);
+  assert.match(client, /await openArchiveVideo\(false\);\s*showTrainerStep\(workflowState\.step, false\)/);
   assert.match(client, /renderArchive\(\);\s*renderSaved\(\)/);
 });
 
@@ -282,9 +282,22 @@ test('adding a still resets all image-specific feedback and drawing state', () =
 
 test('trainer starts at swimmer step and swimmer selection enters step two', () => {
   assert.match(html, /id="trainerProgress"[\s\S]*data-step="1"[\s\S]*data-step="6"/);
-  assert.match(client, /showTrainerStep\(1, false\)/);
+  assert.match(client, /showTrainerStudio\(\)/);
+  assert.match(client, /\$\('coachStudioButton'\)\?\.addEventListener/);
   assert.match(client, /activeSwimmerRef = \$\('person'\)\.value/);
   assert.match(client, /showTrainerStep\(2\)/);
+});
+
+test('approved trainer start screen exposes active Coach Studio and disabled AI Studio', () => {
+  assert.match(html, /id="trainerStudioSelection"/);
+  assert.match(html, /Coach Studio/);
+  assert.match(html, /Præcis videoanalyse\. Fuld kontrol\./);
+  assert.match(html, /AI Studio/);
+  assert.match(html, /Intelligent analyseassistance\./);
+  assert.match(html, /Coming soon/);
+  assert.match(html, /id="aiStudioButton"[^>]*disabled[^>]*aria-disabled="true"/);
+  assert.match(client, /showTrainerStudio/);
+  assert.match(client, /\$\('coachStudioButton'\)\?\.addEventListener/);
 });
 
 test('video step identifies the active swimmer and offers switch swimmer', () => {

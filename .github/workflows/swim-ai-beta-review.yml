@@ -1,15 +1,7 @@
-name: SWIM AI Review
+name: SWIM AI Beta Review
 
 on:
   workflow_dispatch:
-    inputs:
-      test_branch:
-        description: Branch to test
-        required: true
-        default: Develop-1.0-BETA
-        type: choice
-        options:
-          - Develop-1.0-BETA
 
 permissions:
   contents: read
@@ -30,17 +22,16 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Check out selected branch
+      - name: Check out beta branch
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.test_branch }}
+          ref: Develop-1.0-BETA
           persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: npm
 
       - name: Install dependencies
         timeout-minutes: 2

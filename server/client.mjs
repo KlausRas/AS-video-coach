@@ -97,6 +97,49 @@ if (location.pathname === '/app') {
     });
   }
 
+  function showTrainerStudio() {
+    if ((window.asLatestAnalysis?.() || window.asHasUnsavedWork?.())
+      && !confirm('Der er analysearbejde, der ikke er gemt. Vend tilbage til startskærmen alligevel?')) {
+      return false;
+    }
+
+    activeSwimmerRef = null;
+    videoId = null;
+    window.asResetAfterSave?.();
+    if ($('person')) $('person').value = '';
+    if ($('switchSwimmer')) $('switchSwimmer').hidden = true;
+    if ($('swimmerStatusLine')) $('swimmerStatusLine').hidden = true;
+    persistTrainerWorkflowState();
+    const video = $('video');
+    video?.pause();
+    video?.removeAttribute('src');
+    video?.load();
+
+    const ids = [
+      'accountPanel', 'videoChoiceSection', 'uploadSection',
+      'videoSection', 'drawSection', 'measureSection',
+      'saveStep', 'trainerArchiveSection', 'trainerAnalysisCompare',
+      'legacyAnalysisCompare', 'swimmerDevelopmentPanel', 'quickAnalysisMode',
+      'testStatusSection'
+    ];
+    for (const id of ids) {
+      const element = $(id);
+      if (element) element.hidden = true;
+    }
+    $('trainerProgress').hidden = true;
+    $('trainerFloatingNav').hidden = true;
+    $('trainerStudioSelection').hidden = false;
+    document.body.classList.remove(
+      'sa-trainer-step-1', 'sa-trainer-step-2', 'sa-trainer-step-3',
+      'sa-trainer-step-4', 'sa-trainer-step-5', 'sa-trainer-step-6'
+    );
+    document.body.classList.add('sa-trainer', 'sa-trainer-studio');
+    if ($('personalHeading')) $('personalHeading').textContent = 'Trænerens arbejdsområde';
+    if (location.hash !== '#studio') history.pushState({trainerStudio: true}, '', '#studio');
+    say('Vælg Coach Studio eller se AI Studio.');
+    return true;
+  }
+
   function renderSaveSummary() {
     const host = $('saveSummary');
     if (!host) return;
@@ -233,6 +276,11 @@ if (location.pathname === '/app') {
     if (step === 6) completedTrainerSteps.add(5);
 
     trainerWorkflowStep = step;
+    $('trainerStudioSelection').hidden = true;
+    $('trainerProgress').hidden = false;
+    $('quickAnalysisMode').hidden = false;
+    $('testStatusSection').hidden = false;
+    document.body.classList.remove('sa-trainer-studio');
     document.body.classList.add('sa-trainer', `sa-trainer-step-${step}`);
     for (let index = 1; index <= 6; index++) {
       if (index !== step) document.body.classList.remove(`sa-trainer-step-${index}`);
@@ -251,7 +299,10 @@ if (location.pathname === '/app') {
         6: 'Afslut og gem analyse'
       };
       if (next) next.textContent = labels[step];
-      if (back) back.hidden = step === 1;
+      if (back) {
+        back.hidden = false;
+        back.textContent = step === 1 ? 'Til startskærmen' : 'Tilbage';
+      }
     }
     const ids = [
       'accountPanel', 'videoChoiceSection', 'uploadSection',
@@ -2288,7 +2339,10 @@ if (location.pathname === '/app') {
       $('drawSection').hidden = true;
       $('measureSection').hidden = true;
       $('saveStep').hidden = true;
-      $('trainerProgress').hidden = false;
+      $('trainerProgress').hidden = true;
+      $('trainerFloatingNav').hidden = true;
+      $('quickAnalysisMode').hidden = true;
+      $('testStatusSection').hidden = true;
       const workflowState = readTrainerWorkflowState();
       completedTrainerSteps.clear();
       workflowState.completedSteps.forEach(step => completedTrainerSteps.add(step));
@@ -2308,10 +2362,14 @@ if (location.pathname === '/app') {
         $('archive').value = selectedVideo.ref;
         $('analysisVideo').value = selectedVideo.ref;
         await openArchiveVideo(false);
-        showTrainerStep(1, false);
-      } else {
+        showTrainerStep(workflowState.step, false);
+      } else if (activeSwimmerRef) {
         if (activeSwimmerRef) completedTrainerSteps.add(1);
-        showTrainerStep(1, false);
+        showTrainerStep(workflowState.step, false);
+      } else if (/^#step-\d+$/.test(location.hash)) {
+        showTrainerStep(workflowState.step, false);
+      } else {
+        showTrainerStudio();
       }
     }
 
@@ -2528,7 +2586,11 @@ if (location.pathname === '/app') {
   });
 
   $('trainerFloatingNavBack')?.addEventListener('click', () => {
-    showTrainerStep(Math.max(1, trainerWorkflowStep - 1));
+    if (trainerWorkflowStep === 1) {
+      showTrainerStudio();
+    } else {
+      showTrainerStep(Math.max(1, trainerWorkflowStep - 1));
+    }
   });
   $('trainerFloatingNavNext')?.addEventListener('click', () => {
     if (trainerWorkflowStep === 1) {
@@ -2563,6 +2625,10 @@ if (location.pathname === '/app') {
 
   window.addEventListener('popstate', event => {
     if (me?.role === 'trainer' && me.approved) {
+      if (location.hash === '#studio' || event.state?.trainerStudio) {
+        showTrainerStudio();
+        return;
+      }
       const step = event.state?.trainerStep
         || Number((location.hash.match(/step-(\d+)/)?.[1]) || 1);
       showTrainerStep(step, false);
@@ -2640,6 +2706,10 @@ if (location.pathname === '/app') {
     $('switchSwimmer')?.click();
   });
   $('historyAction')?.addEventListener('click', () => showTrainerStep(5));
+
+  $('coachStudioButton')?.addEventListener('click', () => {
+    showTrainerStep(1);
+  });
 
   window.addEventListener('pagehide', () => {
     if (loadedUrl) URL.revokeObjectURL(loadedUrl);

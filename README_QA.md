@@ -23,6 +23,8 @@ Pull Requests mod `main` eller `develop-v0.9.13` starter den samlede `npm run qa
 
 Workflowet **SWIM QA** kan også startes manuelt fra GitHub Actions på den valgte gren. Standardgrenens separate workflow **SWIM QA – Manuel test** ændres ikke.
 
+Den separate manuelle workflow **SWIM AI Beta Review** genbruger QA-suiten og genererer en evidensbaseret samlet rapport samt ti simulerede perspektivrapporter som artifact. Testdata og server bindes isoleret i runnerens midlertidige mappe; se [`docs/AI-BETA-REVIEW.md`](docs/AI-BETA-REVIEW.md) for dækningsgrænser og fortolkning.
+
 CI bruger den officielle Playwright-container `v1.66.1-noble`, der indeholder Chromium, WebKit og deres systemafhængigheder. Browserforberedelsen kontrollerer, at den installerede `@playwright/test`-version svarer til containeren, og starter begge browsere; opdater containerens tag og `PLAYWRIGHT_IMAGE_VERSION` sammen med den låste Playwright-version. Browserforberedelsen har højst 5 minutter, hele jobbet 12 minutter, Node-tests 60 sekunder pr. test og Playwright-tests 45 sekunder pr. test. QA-trinnet har 7 minutter, så rapportering normalt kan gennemføres før jobbets tidsgrænse.
 
 Fejler browserforberedelsen, rapporteres en miljøfejl og ikke-gennemførte tests, workflowet fejler, og tilgængelige installations- og browserlogs uploades. Hvis selve containeren ikke kan startes, vises fejlen i Actions' joblog; rapport- og uploadtrin kan da ikke køre.
