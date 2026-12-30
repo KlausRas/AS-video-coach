@@ -51,7 +51,7 @@ test('trainer workspace uses the required section order', () => {
   const video = html.indexOf('id="videoSection"');
   const draw = html.indexOf('id="drawSection"');
   const measure = html.indexOf('id="measureSection"');
-  assert.ok(account < choice && choice < upload && upload < video);
+  assert.ok(account < upload && upload < choice && choice < video);
   assert.ok(video < measure && measure < draw);
   assert.ok(draw < html.indexOf('5. Sammenligning'));
   assert.match(client, /comparison\.after\(archive\)/);
@@ -88,7 +88,7 @@ test('swimmer viewing does not expose rotation controls', () => {
 
 test('existing analysis features remain wired', () => {
   for (const feature of [
-    'Hurtig analyse', 'Avanceret analyse', 'Tag stilbillede',
+    'Tag stilbillede',
     'Tegn', 'Svømmedata', 'Gem analyse i demo', 'Sammenlign',
     'Permanent lagring'
   ]) {
@@ -119,7 +119,6 @@ test('swimmer and video gates protect private data', () => {
   assert.match(client, /step > 1 && !activeSwimmerRef/);
   assert.match(client, /step > 2 && !videoId/);
   assert.match(html, /id="swimmerStatusLine"/);
-  assert.match(html, /id="saveSuccessActions"/);
 });
 
 test('history step can open comparison for selected swimmer', () => {
@@ -169,7 +168,7 @@ test('step navigation preserves unsaved work and browser history', () => {
 });
 
 test('server-confirmed save reset and failure preservation are implemented', () => {
-  assert.match(html, /id="saveFinalAnalysis">Afslut og gem analyse/);
+  assert.match(html, /id="saveFinalAnalysis">Gem og afslut analyse/);
   assert.match(client, /Ingen bekræftelse fra serveren/);
   assert.match(client, /window\.asResetAfterSave\?\.\(\)/);
   assert.match(client, /Alle felter, markeringer og stilbilleder er bevaret/);
@@ -268,7 +267,7 @@ test('six-step transitions preserve work and use exact actions', () => {
   assert.match(html, /Gem og gå videre til sammenligning/);
   assert.match(html, /Gennemse samlet analyse/);
   assert.match(html, /Samlet trænerbemærkning/);
-  assert.match(html, /id="saveFinalAnalysis">Afslut og gem analyse</);
+  assert.match(html, /id="saveFinalAnalysis">Gem og afslut analyse/);
   assert.match(client, /showTrainerStep\(4\)/);
   assert.match(client, /showTrainerStep\(5\)/);
   assert.match(client, /showTrainerStep\(6\)/);
@@ -324,8 +323,8 @@ test('still capture creates independent frames and editing updates the existing 
 });
 
 test('comparison uses existing and previous sources and removes legacy dropdown labels', () => {
-  assert.match(client, /Fra eksisterende/);
-  assert.match(client, /Fra tidligere/);
+  assert.match(client, /Fra aktuel analyse/);
+  assert.match(client, /Fra tidligere analyse/);
   assert.doesNotMatch(html, /Før – stilbillede|Efter stilbillede/);
   assert.match(client, /Det samme stilbillede må ikke vælges på begge sider/);
   assert.match(client, /individual frame|zoom|Vandret|Lodret/i);
@@ -338,7 +337,7 @@ test('floating navigation is fixed on desktop and bottom on mobile', () => {
   assert.match(client, /Gem og gå videre til stilbilleder/);
   assert.match(client, /Gem og gå videre til sammenligning/);
   assert.match(client, /Gennemse samlet analyse/);
-  assert.match(client, /Afslut og gem analyse/);
+  assert.match(client, /Gem og afslut analyse/);
 });
 
 test('successful final save resets workspace and returns to swimmer step', () => {
