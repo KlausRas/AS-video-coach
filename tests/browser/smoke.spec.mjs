@@ -107,7 +107,59 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await page.setViewportSize({width: 1440, height: 900});
   await page.locator('#openImmersivePlayer').click();
   await expect(page.locator('#immersivePlayer')).toBeVisible();
-  await capture(page, testInfo, 'pr42-desktop-immersive.png');
+  for (const viewport of [
+    {width: 1280, height: 800, name: 'pr42-desktop-1280.png'},
+    {width: 1440, height: 900, name: 'pr42-desktop-1440.png'},
+    {width: 1920, height: 1080, name: 'pr42-desktop-1920.png'}
+  ]) {
+    await page.setViewportSize({width: viewport.width, height: viewport.height});
+    await expect(page.locator('#immersivePlayer')).toBeVisible();
+    await page.waitForTimeout(100);
+    const desktopMetrics = await page.evaluate(() => {
+      const layout = document.querySelector('#immersivePlayerLayout').getBoundingClientRect();
+      const videoStage = document.querySelector('#videoStage').getBoundingClientRect();
+      const side = document.querySelector('#immersiveSide').getBoundingClientRect();
+      const topbar = document.querySelector('.immersive-topbar').getBoundingClientRect();
+      const controls = document.querySelector('.immersive-controls').getBoundingClientRect();
+      const video = document.querySelector('#video');
+      const layoutStyle = getComputedStyle(document.querySelector('#immersivePlayerLayout'));
+      const stage = document.querySelector('.immersive-stage-column').getBoundingClientRect();
+      const stageMount = document.querySelector('#immersiveStageMount').getBoundingClientRect();
+      const videoSection = document.querySelector('#videoSection').getBoundingClientRect();
+      const stageMountHeight = document.querySelector('#immersiveStageMount').getBoundingClientRect().height;
+      const stageColumnHeight = document.querySelector('.immersive-stage-column').getBoundingClientRect().height;
+      const stageStyle = getComputedStyle(document.querySelector('#videoStage'));
+      return {
+        layoutWidth: Math.round(layout.width),
+        layoutGrid: layoutStyle.gridTemplateColumns,
+        layoutPadding: layoutStyle.padding,
+        stageWidth: Math.round(stage.width),
+        stageMountWidth: Math.round(stageMount.width),
+        stageMountHeight: Math.round(stageMountHeight),
+        stageColumnHeight: Math.round(stageColumnHeight),
+        stageStyleWidth: stageStyle.width,
+        stageStyleHeight: stageStyle.height,
+        stageStyleAspectRatio: stageStyle.aspectRatio,
+        videoSectionWidth: Math.round(videoSection.width),
+        videoWidth: Math.round(videoStage.width),
+        videoHeight: Math.round(videoStage.height),
+        sideWidth: Math.round(side.width),
+        topbarHeight: Math.round(topbar.height),
+        controlsHeight: Math.round(controls.height),
+        intrinsicWidth: video.videoWidth,
+        intrinsicHeight: video.videoHeight,
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth
+      };
+    });
+    expect(desktopMetrics.sideWidth).toBeGreaterThanOrEqual(260);
+    expect(desktopMetrics.sideWidth).toBeLessThanOrEqual(360);
+    expect(desktopMetrics.topbarHeight).toBeGreaterThanOrEqual(48);
+    expect(desktopMetrics.topbarHeight).toBeLessThanOrEqual(56);
+    expect(desktopMetrics.controlsHeight).toBeGreaterThanOrEqual(52);
+    expect(desktopMetrics.horizontalOverflow).toBeFalsy();
+    if (viewport.width === 1440) expect(desktopMetrics.videoWidth).toBeGreaterThanOrEqual(900);
+    await capture(page, testInfo, viewport.name);
+  }
   await page.setViewportSize({width: 1180, height: 820});
   await capture(page, testInfo, 'pr42-ipad-landscape.png');
   await page.setViewportSize({width: 390, height: 844});

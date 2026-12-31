@@ -49,6 +49,9 @@ test('immersive player markup preserves the shared player and responsive control
   expect(html).toContain('id="immersiveDataTab"');
   expect(html).toContain('id="immersiveFramesTab"');
   expect(html).toContain('id="immersiveThumbs"');
+  expect(html).toContain('clamp(260px,25%,360px)');
+  expect(html).toContain('gap:14px');
+  expect(html).toContain('border-radius:50%');
   expect(html).toContain('Drej mobilen for stor afspiller');
   expect(html).toContain('orientation:landscape');
 });
