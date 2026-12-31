@@ -12,6 +12,10 @@ async function api(request, route, method = 'GET', payload, headers = {}) {
 }
 
 async function capture(page, testInfo, name) {
+  if (name.startsWith('pr42-')) {
+    fs.mkdirSync('test-results/pr42', {recursive: true});
+    await page.screenshot({path: `test-results/pr42/${name}`, fullPage: true});
+  }
   await testInfo.attach(name, {
     body: await page.screenshot({fullPage: true}),
     contentType: 'image/png'
@@ -100,6 +104,21 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await expect(page.locator('#measureSection')).toBeVisible();
   await expect(page.locator('#drawSection')).toBeHidden();
   await expect(page.locator('#freeze')).toBeHidden();
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.locator('#openImmersivePlayer').click();
+  await expect(page.locator('#immersivePlayer')).toBeVisible();
+  await capture(page, testInfo, 'pr42-desktop-immersive.png');
+  await page.setViewportSize({width: 1180, height: 820});
+  await capture(page, testInfo, 'pr42-ipad-landscape.png');
+  await page.setViewportSize({width: 390, height: 844});
+  await capture(page, testInfo, 'pr42-mobile-portrait.png');
+  await page.setViewportSize({width: 844, height: 390});
+  await capture(page, testInfo, 'pr42-mobile-landscape.png');
+  await page.locator('#immersiveFramesTab').click();
+  await page.locator('#freeze').evaluate(button => button.click());
+  await expect(page.locator('#frameList article')).toHaveCount(1);
+  await capture(page, testInfo, 'pr42-still-thumbnails.png');
+  await page.locator('#immersiveClose').click();
   await expect(page.locator('#playPause')).toHaveCSS('background-color', 'rgb(0, 80, 136)');
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.locator('#playPause').click();
@@ -130,7 +149,7 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
     await new Promise(resolve => video.addEventListener('seeked', resolve, {once: true}));
   });
   await page.locator('#freeze').click();
-  await expect(page.locator('#frameList article')).toHaveCount(2);
+  await expect(page.locator('#frameList article')).toHaveCount(3);
   await capture(page, testInfo, 'trainer-still-images.png');
   await page.locator('#comment').fill('QA individuel kommentar');
   await page.locator('#save').click();
@@ -139,8 +158,8 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="5"]')).toHaveAttribute('aria-current', 'step');
   await expect(page.locator('#legacyAnalysisCompare')).toBeHidden();
-  await expect(page.locator('#compareBefore option')).toHaveCount(3);
-  await expect(page.locator('#compareAfter option')).toHaveCount(3);
+  await expect(page.locator('#compareBefore option')).toHaveCount(4);
+  await expect(page.locator('#compareAfter option')).toHaveCount(4);
   await page.locator('#compareBefore').selectOption('current:0');
   await page.locator('#compareAfter').selectOption('current:1');
   await expect(page.locator('#compareResult .compare-images')).toBeVisible();
