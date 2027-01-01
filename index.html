@@ -263,6 +263,21 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
  .immersive-workspace #tap{background:#C8102E!important;border-color:#C8102E!important}
  .immersive-workspace #raceStart,.immersive-workspace #breakout,.immersive-workspace #turn,.immersive-workspace #finish{min-width:0;flex:1 1 0}
  .immersive-workspace #frameList{max-height:none}
+ .immersive-stage-column>.immersive-registration{display:none}
+ .immersive-side>.immersive-registration{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;height:auto;min-height:0;margin:8px 12px 8px 0;flex:0 0 auto}
+ .immersive-side>.immersive-registration button{width:100%;height:38px!important;min-height:38px!important;padding:7px 6px!important;font-size:13px!important;border-radius:7px!important}
+ .immersive-side>.immersive-registration #immersiveTap{grid-column:1/-1;background:#C8102E!important;border-color:#C8102E!important;color:#fff!important}
+ .immersive-data-compact{display:grid;gap:6px;margin:8px 12px 8px 0;padding:9px 10px;border:1px solid #29465E;border-radius:8px;background:#102A43}
+ .immersive-data-compact strong{display:block;font-size:12px;color:#B8CADB;margin-bottom:2px}
+ .immersive-data-compact span{display:block;font-size:13px;color:#fff;font-variant-numeric:tabular-nums}
+ .immersive-data-compact .immersive-events{display:flex;flex-wrap:wrap;gap:4px}
+ .immersive-data-compact .immersive-event{padding:3px 6px;border:1px solid #496B8A;border-radius:999px;font-size:12px}
+ .immersive-details-toggle{width:calc(100% - 12px);margin:0 12px 8px 0!important;min-height:38px!important;height:38px!important;padding:7px 10px!important;background:#163B63!important;border-color:#496B8A!important;color:#fff!important;border-radius:7px!important}
+ .immersive-details{min-height:0;margin-right:12px}
+ .immersive-details #measureSection{margin:0!important}
+ .immersive-details #measureSection h2,.immersive-details #measureSection #saveAndDataCompatibility{display:none!important}
+ .immersive-details #tap{display:none!important}
+ .immersive-details #raceStart,.immersive-details #breakout,.immersive-details #turn,.immersive-details #finish{display:none!important}
  .immersive-thumbs{display:none!important}
 }
 </style></head><body><header><div class="brand"><img src="aalborg-svoemmeklub-logo.jpg" alt="Aalborg Svømmeklub"><div><small>SWIM ANALYTICS</small><h1 id="personalHeading">SWIM ANALYTICS v0.9.13</h1><p id="trainerIdentity" class="note" hidden></p></div><button id="helpButton" type="button" aria-label="Åbn hjælp" title="Hjælp" aria-expanded="false">?</button><button id="logout" type="button">Log ud</button></div></header><main>
@@ -305,7 +320,7 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
 <label style="flex:1;min-width:150px">Position <input id="videoScrub" type="range" min="0" max="1000" step="1" value="0" style="width:100%" aria-label="Søg i video"></label>
 <span id="playbackTime" aria-live="off">0:00 / 0:00</span>
 </div><div class="row"><button id="sound" type="button" aria-pressed="false">🔇 Lyd</button><button id="rotateLeft" type="button">↶ Rotér 90° venstre</button><button id="rotateRight" type="button">↷ Rotér 90° højre</button><button id="rotateReset" type="button">Nulstil rotation</button></div><div id="rotationIntervals" hidden><h3>Rotation pr. tidsinterval</h3><div class="row"><button type="button" id="rotationStart">Sæt intervalstart</button><button type="button" id="rotationEnd">Sæt intervalslut og gem</button><button type="button" id="rotationClear">Ryd rotationsintervaller</button></div><p id="rotationDraft" class="note">Vælg rotation, sæt start og slut på tidslinjen.</p><div id="rotationList" class="note"></div></div><p class="note">Hvis kameraet vendes midt i optagelsen, kan rotation gemmes for hvert tidsinterval. Videoens orienteringsmetadata kan påvirke visningen.</p><p id="rotationInfo" class="note">Rotation: 0°. Ændrer kun visning og stilbilleder, ikke originalfilen.</p><div class="row"><button data-speed="0.25">0,25×</button><button data-speed="0.5">0,5×</button><button data-speed="1">1×</button><button id="prev">◀ Billede</button><button id="next">Billede ▶</button><button id="freeze">📸 Tag stilbillede</button></div><label id="seekField" hidden>Spring til tidspunkt (sekunder)<input id="seekSeconds" type="number" min="0" step="0.01" value="0"></label><button type="button" id="seekGo" hidden>Spring til tid</button><label id="fpsField" hidden>FPS til omtrentlig billednavigation<input id="fps" type="number" min="1" max="240" value="30"></label><p id="timeInfo" class="note" hidden></p></section>
-<section class="card" id="measureSection"><h2>Svømmedata</h2><button type="button" id="saveAndDataCompatibility" hidden>Gem og gå videre til stilbilleder</button><div id="measureAdvanced"><div class="row"><button id="startInterval">Sæt start</button><button id="endInterval">Sæt slut</button><button id="resetInterval">Nulstil interval</button></div><p id="intervalInfo" class="note">Intet interval.</p></div><button id="tap">＋ REGISTRÉR TAG</button><p id="strokeSummary" class="status">Ingen tag registreret.</p><div id="strokeList"></div><div id="advancedMeasures"><h3>Frekvens pr. cyklus</h3><canvas id="graph" width="720" height="260" role="img" aria-label="Graf over tagfrekvens gennem videoen"></canvas><div class="row"><label>Antal cyklusser<input id="cycles" type="number" min="1" max="1000" value="5"></label><label>Tid (sekunder)<input id="seconds" type="number" min="0.01" max="10000" step="0.01" value="8"></label><label>Distance (meter, valgfri)<input id="distance" type="number" min="0" max="10000" step="0.1"></label></div><p id="metrics" class="note"></p><h3>Start, breakout, vending og indslag</h3><div class="row"><button id="raceStart">Start</button><button id="breakout">Breakout</button><button id="turn">Vending</button><button id="finish">INDSLAG</button></div><label>Bassinlængde<select id="pool"><option value="25">25 m</option><option value="50">50 m</option></select></label><div id="lapInfo" class="note">Ingen løbsmarkeringer.</div><p class="note">Breakout-tid er tiden fra start til breakout. Undervandsdistance kræver særskilt måling og udledes ikke automatisk.</p></div><h3>Nulstil svømmedata</h3><div class="row"><button type="button" id="resetTags">Nulstil tagregistreringer</button><button type="button" id="resetEvents">Nulstil løbshændelser</button><button type="button" id="resetAllData">Nulstil alle svømmedata</button></div></section>
+<section class="card" id="measureSection"><h2>Svømmedata</h2><button type="button" id="saveAndDataCompatibility" hidden>Gem og gå videre til stilbilleder</button><div id="measureAdvanced"><div class="row"><button id="startInterval">Sæt start</button><button id="endInterval">Sæt slut</button><button id="resetInterval">Nulstil interval</button></div><p id="intervalInfo" class="note">Intet interval.</p></div><button id="tap">Registrér tag</button><p id="strokeSummary" class="status">Ingen tag registreret.</p><div id="strokeList"></div><div id="advancedMeasures"><h3>Frekvens pr. cyklus</h3><canvas id="graph" width="720" height="260" role="img" aria-label="Graf over tagfrekvens gennem videoen"></canvas><div class="row"><label>Antal cyklusser<input id="cycles" type="number" min="1" max="1000" value="5"></label><label>Tid (sekunder)<input id="seconds" type="number" min="0.01" max="10000" step="0.01" value="8"></label><label>Distance (meter, valgfri)<input id="distance" type="number" min="0" max="10000" step="0.1"></label></div><p id="metrics" class="note"></p><h3>Start, breakout, vending og indslag</h3><div class="row"><button id="raceStart">Start</button><button id="breakout">Breakout</button><button id="turn">Vending</button><button id="finish">INDSLAG</button></div><label>Bassinlængde<select id="pool"><option value="25">25 m</option><option value="50">50 m</option></select></label><div id="lapInfo" class="note">Ingen løbsmarkeringer.</div><p class="note">Breakout-tid er tiden fra start til breakout. Undervandsdistance kræver særskilt måling og udledes ikke automatisk.</p></div><h3>Nulstil svømmedata</h3><div class="row"><button type="button" id="resetTags">Nulstil tagregistreringer</button><button type="button" id="resetEvents">Nulstil løbshændelser</button><button type="button" id="resetAllData">Nulstil alle svømmedata</button></div></section>
 <section class="card" id="drawSection"><h2>Stilbilleder</h2><canvas id="still" width="800" height="450" aria-label="Stilbillede med tekniske markeringer"></canvas><h3>Udvalgte stilbilleder</h3><div id="frameList" aria-live="polite"></div><h3 id="drawingHeading">Tegne- og redigeringsværktøj</h3><div id="drawingTools" class="row"><button data-tool="line" class="active">Tegn streg</button><button data-tool="arrow">Pil</button><button data-tool="circle">Cirkel</button><button data-tool="angle">Vinkel</button><label>Farve<input type="color" id="color" value="#ffdc55"></label></div><div class="row"><button id="undoDraw">Fortryd markering</button><button id="clearDraw">Ryd markeringer</button><label>Zoom<input id="zoom" type="range" min="100" max="300" step="25" value="100"></label></div><p class="note">Vinkel: tryk tre punkter, hvor det andet er toppunktet. Zoom er centreret om billedets midte.</p><label>Teknisk kommentar<textarea id="comment" rows="3" maxlength="2000" placeholder="Hvad skal svømmeren arbejde med?"></textarea></label><label>Det fungerer godt<textarea id="worksWell" rows="2" maxlength="2000" placeholder="Positive observationer (frivilligt)"></textarea></label><label>Det kan forbedres<textarea id="improve" rows="2" maxlength="2000" placeholder="Konkrete forbedringsområder (frivilligt)"></textarea></label><label>Fokus til næste træning<textarea id="nextFocus" rows="2" maxlength="2000" placeholder="Ét eller flere fokuspunkter (frivilligt)"></textarea></label><button id="save">Gem til analyse</button><button type="button" id="addFrameCompatibility" hidden>Tilføj stilbillede til analyse</button><button type="button" id="saveAndCompareCompatibility" hidden>Gem og gå videre til sammenligning</button><button type="button" id="demoSaveCompatibility" hidden>Gem analyse i demo</button><p id="status" class="status" aria-live="polite"></p></section>
 <section class="card wide" id="saveStep" hidden>
   <h2>6. Afslut analyse</h2>
@@ -366,7 +381,7 @@ for(const [id,dir] of [['prev',-1],['next',1]]){
 }
 $('freeze').addEventListener('click',()=>{v.pause();stamp=Number.isFinite(v.currentTime)?v.currentTime:0;let c;if(validVideo())c=captureRotatedFrame();else{c=document.createElement('canvas');c.width=800;c.height=450;const x=c.getContext('2d');x.fillStyle='#091d2d';x.fillRect(0,0,800,450);x.fillStyle='#bed8e4';x.font='28px system-ui';x.fillText('Stilbillede '+(analyses.length+1),40,70)}base=c;marks=[];anglePts=[];const ref='draft-frame-'+(++nextFrameId)+'-'+Date.now();const frame={ref,person:$('person').value,time:stamp,videoNumber,comment:'',worksWell:'',improve:'',nextFocus:'',markCount:0,image:c.toDataURL('image/png'),marks:[],metrics:recalc(),strokes:[...strokes],events:events.map(e=>({...e})),rotationRules:rotationRules.map(r=>({...r})),manualRotation:window.asGetManualRotation?.()||0};analyses.unshift(frame);editingFrameRef=ref;['comment','worksWell','improve','nextFocus'].forEach(id=>{if($(id))$(id).value=''});draw();renderHistory();renderFrameList();$('timeInfo').textContent='Stilbillede '+analyses.length+' ved '+stamp.toFixed(2)+' s';say('Nyt stilbillede tilføjet. Videoen kan fortsætte; vælg miniatureen for at redigere.')});
 document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>{tool=b.dataset.tool;anglePts=[];draft=null;document.querySelectorAll('[data-tool]').forEach(z=>z.classList.toggle('active',z===b));draw()}));$('color').addEventListener('input',e=>color=e.target.value);$('zoom').addEventListener('input',e=>{zoom=Number(e.target.value)/100;draw()});$('undoDraw').addEventListener('click',()=>{if(anglePts.length)anglePts.pop();else marks.pop();draw()});$('clearDraw').addEventListener('click',()=>{marks=[];anglePts=[];draw()});
-function recalc(){const c=Number($('cycles').value),t=Number($('seconds').value),d=$('distance').value.trim()===''?null:Number($('distance').value);if(!Number.isInteger(c)||c<1||c>1000||!Number.isFinite(t)||t<=0||t>10000||d!==null&&(!Number.isFinite(d)||d<0||d>10000)){$('metrics').textContent='Angiv gyldige målinger.';return null}const m={cycles:c,seconds:t,distance:d,rate:c*60/t,length:d===null?null:d/c,speed:d===null?null:d/t};$('metrics').textContent='Tagfrekvens: '+fmt(m.rate)+' cyklusser/min · Taglængde: '+(m.length===null?'ikke målt':fmt(m.length)+' m/cyklus')+' · Hastighed: '+(m.speed===null?'ikke målt':fmt(m.speed)+' m/s');return m}['cycles','seconds','distance'].forEach(id=>$(id).addEventListener('input',recalc));
+function recalc(){const c=Number($('cycles').value),t=Number($('seconds').value),d=$('distance').value.trim()===''?null:Number($('distance').value);if(!Number.isInteger(c)||c<1||c>1000||!Number.isFinite(t)||t<=0||t>10000||d!==null&&(!Number.isFinite(d)||d<0||d>10000)){$('metrics').textContent='Angiv gyldige målinger.';if(window.refreshImmersiveCompact)window.refreshImmersiveCompact();return null}const m={cycles:c,seconds:t,distance:d,rate:c*60/t,length:d===null?null:d/c,speed:d===null?null:d/t};$('metrics').textContent='Tagfrekvens: '+fmt(m.rate)+' cyklusser/min · Taglængde: '+(m.length===null?'ikke målt':fmt(m.length)+' m/cyklus')+' · Hastighed: '+(m.speed===null?'ikke målt':fmt(m.speed)+' m/s');if(window.refreshImmersiveCompact)window.refreshImmersiveCompact();return m}['cycles','seconds','distance'].forEach(id=>$(id).addEventListener('input',recalc));
 function renderGraph(){const c=$('graph'),g=c.getContext('2d');g.clearRect(0,0,720,260);g.fillStyle='#092437';g.fillRect(0,0,720,260);g.fillStyle='#e9f7ff';g.font='14px system-ui';if(strokes.length<2){g.fillText('Registrér mindst to tag for at vise frekvens.',20,40);return}const pts=strokes.slice(1).map((t,i)=>({t,rate:60/(t-strokes[i])})),max=Math.max(40,...pts.map(p=>p.rate))*1.15,minT=strokes[0],maxT=strokes[strokes.length-1],y=r=>225-(r/max)*185,x=t=>55+(t-minT)/(maxT-minT)*625;g.strokeStyle='#8daebe';g.beginPath();g.moveTo(55,25);g.lineTo(55,225);g.lineTo(680,225);g.stroke();g.fillText('Cyklusser/min',60,20);g.fillText(minT.toFixed(1)+' s',45,248);g.fillText(maxT.toFixed(1)+' s',630,248);g.fillText(max.toFixed(0),12,42);g.strokeStyle='#f9d45b';g.lineWidth=3;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(x(p.t),y(p.rate)):g.moveTo(x(p.t),y(p.rate)));g.stroke();g.fillStyle='#f9d45b';pts.forEach(p=>{g.beginPath();g.arc(x(p.t),y(p.rate),5,0,2*Math.PI);g.fill()})}
 function renderStrokes(){const list=$('strokeList');list.replaceChildren();const n=strokes.length;if(n>=2){const dt=strokes[n-1]-strokes[0];$('strokeSummary').textContent=n+' registreringer · '+fmt((n-1)*60/dt)+' cyklusser/min i gennemsnit';$('cycles').value=n-1;$('seconds').value=dt.toFixed(3);recalc()}else $('strokeSummary').textContent=n?n+' registrering (mindst 2 kræves)':'Ingen tag registreret.';const ol=document.createElement('ol');ol.style.paddingLeft='23px';strokes.forEach((t,i)=>{const li=document.createElement('li'),input=document.createElement('input'),edit=document.createElement('button'),del=document.createElement('button');input.type='number';input.step='0.01';input.min='0';input.value=t.toFixed(2);input.setAttribute('aria-label','Tid for tag '+(i+1));edit.textContent='Ret';del.textContent='Slet';edit.addEventListener('click',()=>{if(input.value.trim()===''){say('Indtast et tidspunkt.');return}const x=Number(input.value);if(!Number.isFinite(x)||x<0||(i>0&&x<=strokes[i-1])||(i<n-1&&x>=strokes[i+1])){say('Tidspunkt skal ligge mellem nabotaggene.');return}strokes[i]=x;renderStrokes();renderEvents()});del.addEventListener('click',()=>{strokes.splice(i,1);renderStrokes();renderEvents()});li.append('Tag '+(i+1)+': ',input,edit,del);ol.append(li)});list.append(ol);renderGraph()}
 $('tap').addEventListener('click',()=>{if(!validVideo()){say('Indlæs en video først.');return}const t=v.currentTime;if(strokes.length&&t<=strokes[strokes.length-1]){say('Flyt fremad før næste tag.');return}strokes.push(t);renderStrokes();renderEvents()});$('clearTaps')?.addEventListener('click',()=>{if(!confirm('Nulstil alle registrerede tag?'))return;strokes=[];renderStrokes();renderEvents();say('Tagregistreringer nulstillet.')});
@@ -489,8 +504,8 @@ window.addEventListener('DOMContentLoaded',()=>{
      <button type="button" id="immersiveRotateRight" aria-label="Rotér mod højre">↷</button>
      <button type="button" id="immersiveCapture" class="blue">📷 Tag stilbillede</button>
     </div>
-    <div class="immersive-registration" aria-label="Registrér svømmehændelser">
-     <button type="button" id="immersiveTap" class="red">＋ Registrér tag</button>
+    <div id="immersiveRegistration" class="immersive-registration" aria-label="Registrér svømmehændelser">
+     <button type="button" id="immersiveTap" class="red">Registrér tag</button>
      <button type="button" id="immersiveRaceStart">Start</button>
      <button type="button" id="immersiveBreakout">Breakout</button>
      <button type="button" id="immersiveTurn">Vending</button>
@@ -511,10 +526,15 @@ window.addEventListener('DOMContentLoaded',()=>{
  document.body.append(confirm);
 
  const stageMount=$('immersiveStageMount'), side=$('immersiveSide'), workspace=$('immersiveWorkspace');
+ const registration=$('immersiveRegistration');
  let originals=null;
  let open=false;
  let activeTab='data';
  let suppressLandscapeAutoOpen=false;
+ let compact=null;
+ let detailsToggle=null;
+ let details=null;
+ let detailsOpen=false;
 
  function fitDesktopStage(){
   const stage=$('videoStage');
@@ -559,6 +579,13 @@ window.addEventListener('DOMContentLoaded',()=>{
   measure.hidden=false;draw.hidden=false;
   measure.dataset.active=String(tab==='data');
   draw.dataset.active=String(tab==='frames');
+  const desktop=matchMedia('(min-width:1024px)').matches;
+  if(desktop&&compact&&detailsToggle&&details){
+   compact.hidden=tab==='frames';
+   detailsToggle.hidden=tab==='frames';
+   details.hidden=tab==='frames'||!detailsOpen;
+   measure.dataset.active=String(tab==='data'&&!details.hidden);
+  }
   const iPad=matchMedia('(min-width:701px) and (max-width:1180px) and (orientation:landscape)').matches;
   if(!iPad)side.classList.toggle('open',true);
   if(tab==='frames')renderThumbs();
@@ -634,16 +661,117 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(count>0)host.classList.toggle('open',activeTab==='frames'||host.dataset.force==='true');
  }
 
+  function refreshImmersiveCompact(){
+   if(!compact)return;
+   const latest=window.asLatestAnalysis?.();
+   const strokes=Array.isArray(latest?.strokes)?latest.strokes:[];
+   const events=Array.isArray(latest?.events)?latest.events:[];
+   const metrics=latest?.metrics;
+   compact.replaceChildren();
+   if(strokes.length>=2&&metrics?.rate!=null){
+    const item=document.createElement('div');
+    item.innerHTML='<strong>Tagfrekvens</strong>';
+    const value=document.createElement('span');
+    value.textContent=metrics.rate.toFixed(1)+' cyklusser/min';
+    item.append(value);compact.append(item);
+   }
+   if(strokes.length>=2&&metrics?.length!=null){
+    const item=document.createElement('div');
+    item.innerHTML='<strong>Taglængde</strong>';
+    const value=document.createElement('span');
+    value.textContent=metrics.length.toFixed(2)+' m/cyklus';
+    item.append(value);compact.append(item);
+   }
+   if(strokes.length>=2&&metrics?.speed!=null){
+    const item=document.createElement('div');
+    item.innerHTML='<strong>Hastighed</strong>';
+    const value=document.createElement('span');
+    value.textContent=metrics.speed.toFixed(2)+' m/s';
+    item.append(value);compact.append(item);
+   }
+   if(events.length){
+    const item=document.createElement('div');
+    const label=document.createElement('strong');
+    label.textContent='Registrerede løbshændelser';
+    const values=document.createElement('div');
+    values.className='immersive-events';
+    const names={start:'Start',breakout:'Breakout',turn:'Vending',finish:'Indslag'};
+    events.forEach(event=>{
+     const value=document.createElement('span');
+     value.className='immersive-event';
+     value.textContent=(names[event.type]||event.type)+' · '+Number(event.t).toFixed(2)+' s';
+     values.append(value);
+    });
+    item.append(label,values);compact.append(item);
+   }
+   if(!compact.children.length){
+    const empty=document.createElement('span');
+    empty.textContent='Ingen beregnede målinger endnu.';
+    compact.append(empty);
+   }
+  }
+  window.refreshImmersiveCompact=refreshImmersiveCompact;
+
+  function ensureDesktopDataPanel(){
+   if(compact){
+    side.insertBefore(registration,workspace);
+    return;
+   }
+   compact=document.createElement('div');
+   compact.id='immersiveDataCompact';
+   compact.className='immersive-data-compact';
+   detailsToggle=document.createElement('button');
+   detailsToggle.type='button';
+   detailsToggle.id='immersiveDetailsToggle';
+   detailsToggle.className='immersive-details-toggle';
+   detailsToggle.textContent='Vis detaljerede målinger';
+   details=document.createElement('div');
+   details.id='immersiveDetails';
+   details.className='immersive-details';
+   details.hidden=true;
+   detailsOpen=false;
+   detailsToggle.setAttribute('aria-expanded','false');
+   detailsToggle.addEventListener('click',()=>{
+    detailsOpen=!detailsOpen;
+    details.hidden=!detailsOpen;
+    detailsToggle.textContent=detailsOpen?'Skjul detaljerede målinger':'Vis detaljerede målinger';
+    detailsToggle.setAttribute('aria-expanded',String(detailsOpen));
+    setTab(activeTab);
+    refreshImmersiveCompact();
+   });
+   side.insertBefore(registration,workspace);
+   workspace.replaceChildren(compact,detailsToggle,details,draw);
+   details.append(measure);
+   refreshImmersiveCompact();
+  }
+
+  function restoreMobileDataPanel(){
+   if(!compact)return;
+   compact?.remove();
+   detailsToggle?.remove();
+   details?.remove();
+   compact=null;detailsToggle=null;details=null;detailsOpen=false;
+   workspace.append(measure,draw);
+   const thumbs=$('immersiveThumbs');
+   if(thumbs)document.querySelector('.immersive-stage-column')?.insertBefore(registration,thumbs);
+   else document.querySelector('.immersive-stage-column')?.append(registration);
+  }
+
  function openPlayer(){
   if(open)return;
   const coarse=matchMedia('(pointer: coarse)').matches;
   if(matchMedia('(orientation: landscape)').matches&&coarse)suppressLandscapeAutoOpen=true;
   originals=new Map([[videoSection,{parent:videoSection.parentNode,next:videoSection.nextSibling,hidden:videoSection.hidden}],
                      [measure,{parent:measure.parentNode,next:measure.nextSibling,hidden:measure.hidden}],
-                     [draw,{parent:draw.parentNode,next:draw.nextSibling,hidden:draw.hidden}]]);
+                     [draw,{parent:draw.parentNode,next:draw.nextSibling,hidden:draw.hidden}],
+                     [registration,{parent:registration.parentNode,next:registration.nextSibling,hidden:registration.hidden}]]);
   open=true;
   stageMount.append(videoSection);
-  workspace.append(measure,draw);
+  if(matchMedia('(min-width:1024px)').matches){
+   ensureDesktopDataPanel();
+  }else{
+   workspace.append(measure,draw);
+  }
   shell.classList.add('open');
   document.body.classList.add('sa-immersive-open');
   const title=$('analysisVideoHeader')?.textContent.trim();
@@ -662,6 +790,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(matchMedia('(pointer: coarse)').matches&&matchMedia('(orientation: landscape)').matches)suppressLandscapeAutoOpen=true;
   shell.classList.remove('open');
   document.body.classList.remove('sa-immersive-open');
+  compact?.remove();
+  detailsToggle?.remove();
+  details?.remove();
+  compact=null;detailsToggle=null;details=null;detailsOpen=false;
   for(const [element,original] of (originals||new Map())){
    if(original.next&&original.next.parentNode===original.parent)original.parent.insertBefore(element,original.next);
    else original.parent.append(element);
@@ -708,7 +840,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  video.addEventListener('timeupdate',syncPosition);
  video.addEventListener('loadedmetadata',()=>{renderTimeline();syncPosition();});
  video.addEventListener('seeked',()=>{syncPosition();renderTimeline();});
- const immersiveSourceObserver=new MutationObserver(()=>{if(open){renderTimeline();renderThumbs();}});
+ const immersiveSourceObserver=new MutationObserver(()=>{if(open){renderTimeline();renderThumbs();refreshImmersiveCompact();}});
  for(const sourceId of ['frameList','strokeList','lapInfo']){
   const source=$(sourceId);
   if(source)immersiveSourceObserver.observe(source,{subtree:true,childList:true,attributes:false});
@@ -717,6 +849,8 @@ window.addEventListener('DOMContentLoaded',()=>{
  const updateResponsive=()=>{
   const portrait=matchMedia('(orientation: portrait)').matches;
   const coarse=matchMedia('(pointer: coarse)').matches;
+  if(open&&matchMedia('(min-width:1024px)').matches)ensureDesktopDataPanel();
+  else if(open&&compact)restoreMobileDataPanel();
   fitDesktopStage();
   $('openImmersivePlayer').classList.toggle('show',true);
   $('immersiveMobileHint').classList.toggle('show',portrait&&coarse);

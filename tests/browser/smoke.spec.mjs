@@ -107,6 +107,26 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await page.setViewportSize({width: 1440, height: 900});
   await page.locator('#openImmersivePlayer').click();
   await expect(page.locator('#immersivePlayer')).toBeVisible();
+  await expect(page.locator('#immersiveRegistration')).toBeVisible();
+  await expect(page.locator('#immersiveRegistration button')).toHaveText([
+    'Registrér tag',
+    'Start',
+    'Breakout',
+    'Vending',
+    'Indslag'
+  ]);
+  await expect(page.locator('#immersiveRegistration #immersiveTap')).toHaveText('Registrér tag');
+  await expect(page.locator('#immersiveDataCompact')).toBeVisible();
+  await expect(page.locator('#immersiveDetailsToggle')).toHaveText('Vis detaljerede målinger');
+  await expect(page.locator('#immersiveDetails')).toBeHidden();
+  await page.locator('#immersiveDetailsToggle').click();
+  await expect(page.locator('#immersiveDetailsToggle')).toHaveText('Skjul detaljerede målinger');
+  await expect(page.locator('#immersiveDetails')).toBeVisible();
+  await expect(page.locator('#cycles')).toBeVisible();
+  await expect(page.locator('#distance')).toBeVisible();
+  await capture(page, testInfo, 'pr42-desktop-1440-details.png');
+  await page.locator('#immersiveDetailsToggle').click();
+  await expect(page.locator('#immersiveDetails')).toBeHidden();
   for (const viewport of [
     {width: 1280, height: 800, name: 'pr42-desktop-1280.png'},
     {width: 1440, height: 900, name: 'pr42-desktop-1440.png'},

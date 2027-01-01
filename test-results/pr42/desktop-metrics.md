@@ -4,6 +4,7 @@
 
 - [1280 x 800](pr42-desktop-1280.png)
 - [1440 x 900](pr42-desktop-1440.png)
+- [1440 x 900 - detaljerede målinger åbne](pr42-desktop-1440-details.png)
 - [1920 x 1080](pr42-desktop-1920.png)
 
 The test video is a clearly identified synthetic QA video. Browser measurements used CSS pixels.

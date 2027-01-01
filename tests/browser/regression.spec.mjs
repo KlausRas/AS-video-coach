@@ -43,6 +43,14 @@ test('trainer start screen contains the Coach and disabled AI studio choices', a
 test('immersive player markup preserves the shared player and responsive controls', async () => {
   const html = fs.readFileSync('index.html', 'utf8');
   expect(html).toContain("shell.id='immersivePlayer'");
+  expect(html).toContain('id="immersiveRegistration"');
+  expect(html).toContain("compact.id='immersiveDataCompact'");
+  expect(html).toContain("detailsToggle.id='immersiveDetailsToggle'");
+  expect(html).toContain('Vis detaljerede målinger');
+  expect(html).toContain('Skjul detaljerede målinger');
+  expect(html).toContain('>Registrér tag</button>');
+  expect(html).not.toContain('＋ Registrér tag');
+  expect(html).not.toContain('＋ REGISTRÉR TAG');
   expect(html).toContain('id="immersiveEventTimeline"');
   expect(html).toContain('id="immersivePrecision"');
   expect(html).toContain('id="immersiveCapture"');
