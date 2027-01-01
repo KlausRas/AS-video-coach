@@ -191,6 +191,9 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
 .immersive-controls button.red{background:#d42d3f!important;border-color:#d42d3f!important}
 .immersive-controls button.blue{background:#1687ca!important;border-color:#1687ca!important}
 .immersive-controls .speeds{display:flex;gap:5px}.immersive-controls .speeds button.active{background:#1687ca!important}
+.immersive-registration{display:flex;align-items:center;gap:8px;height:40px;min-height:40px;flex:0 0 40px}
+.immersive-registration button{height:40px!important;min-height:40px!important;padding:8px 12px!important;background:#163b63!important;color:#fff!important;border:1px solid #29465E!important;border-radius:8px!important;box-shadow:none!important}
+.immersive-registration button.red{background:#C8102E!important;border-color:#C8102E!important;color:#fff!important;font-weight:800!important}
 .immersive-thumbs{display:none;gap:8px;overflow-x:auto;padding:4px 2px 6px;max-height:106px}
 .immersive-thumbs.open{display:flex}.immersive-thumb{position:relative;flex:0 0 148px;height:88px;border:1px solid #3d6689;border-radius:8px;overflow:hidden;background:#020914;color:#fff}
 .immersive-thumb img{width:100%;height:62px;object-fit:contain;background:#020914}.immersive-thumb span{display:block;height:24px;padding:3px 5px;font-size:11px;text-align:center}
@@ -224,13 +227,27 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
  #immersivePlayerLayout{grid-template-columns:minmax(0,1fr) clamp(260px,25%,360px);gap:14px;padding:12px 24px 12px}
  .immersive-topbar{height:52px;padding:6px 24px;background:#071827;border-bottom:1px solid #29465E}
  .immersive-topbar button{min-height:40px!important}
- .immersive-stage-column{gap:10px}
- #immersiveStageMount{position:relative;flex:1 1 auto}
+ .immersive-stage-column{gap:8px}
+ #immersiveStageMount{position:relative;flex:0 0 auto;width:100%}
  .immersive-stage-column #videoSection{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important}
  .immersive-stage-column #videoStage{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0;max-height:none;aspect-ratio:auto;background:#071827!important;border-radius:8px!important}
  .immersive-timeline{height:34px;flex:0 0 34px;background:#102A43;border-color:#29465E}
- .immersive-precision{height:28px;flex:0 0 28px;background:#102A43;border-color:#29465E}
+ .immersive-timeline:before{content:"";position:absolute;left:0;right:0;top:7px;height:1px;background:#4A6680}
+ .immersive-timeline .marker{top:17px;height:12px;width:10px;font-size:0}
+ .immersive-timeline .marker:after{position:absolute;left:50%;bottom:15px;transform:translateX(-50%);color:#fff;font-size:10px;line-height:12px;font-weight:800;white-space:nowrap;text-shadow:0 1px 2px #071827;content:attr(data-label)}
+ .immersive-timeline .marker.tag{top:19px;width:7px;height:7px}
+ .immersive-timeline .marker.tag:after{display:none}
+ .immersive-timeline .playhead{z-index:3;top:-2px;bottom:-2px;width:2px;box-shadow:0 0 0 1px #071827}
+ .immersive-precision{height:28px;flex:0 0 28px;background:#102A43;border-color:#29465E;background-image:repeating-linear-gradient(90deg,#7A94A8 0,#7A94A8 1px,transparent 1px,transparent 10px)}
+ .immersive-precision:before{content:"";position:absolute;left:0;right:0;top:0;height:7px;border-bottom:1px solid #5C7891;background:repeating-linear-gradient(90deg,#A9BDD0 0,#A9BDD0 1px,transparent 1px,transparent 50px);pointer-events:none}
+ .immersive-precision input{left:0;right:0;width:100%;height:28px;top:0;opacity:1;z-index:2;background:transparent;border:0!important;padding:0!important;box-shadow:none}
+ .immersive-precision input::-webkit-slider-runnable-track{height:28px;background:transparent}
+ .immersive-precision input::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:26px;margin-top:1px;border-radius:1px;background:#fff;box-shadow:0 0 0 1px #071827}
+ .immersive-precision input::-moz-range-track{height:28px;background:transparent}
+ .immersive-precision input::-moz-range-thumb{width:3px;height:26px;border:0;border-radius:1px;background:#fff;box-shadow:0 0 0 1px #071827}
  .immersive-controls{height:52px;min-height:52px;flex:0 0 52px}
+ .immersive-controls button{height:40px;min-height:40px!important}
+ .immersive-controls button.primary{height:48px;min-height:48px!important}
  .immersive-controls button.primary{background:#0878F9!important;border-color:#0878F9!important;width:48px;min-width:48px;height:48px;border-radius:50%;font-size:0}
  .immersive-controls button.primary:before{content:"▶";font-size:20px}
  .immersive-controls button.primary[data-playing="true"]:before{content:"Ⅱ"}
@@ -472,6 +489,13 @@ window.addEventListener('DOMContentLoaded',()=>{
      <button type="button" id="immersiveRotateRight" aria-label="Rotér mod højre">↷</button>
      <button type="button" id="immersiveCapture" class="blue">📷 Tag stilbillede</button>
     </div>
+    <div class="immersive-registration" aria-label="Registrér svømmehændelser">
+     <button type="button" id="immersiveTap" class="red">＋ Registrér tag</button>
+     <button type="button" id="immersiveRaceStart">Start</button>
+     <button type="button" id="immersiveBreakout">Breakout</button>
+     <button type="button" id="immersiveTurn">Vending</button>
+     <button type="button" id="immersiveFinish">Indslag</button>
+    </div>
     <div id="immersiveThumbs" class="immersive-thumbs" aria-label="Udvalgte stilbilleder"></div>
    </div>
    <aside id="immersiveSide" class="immersive-side">
@@ -497,9 +521,31 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(!stage)return;
   if(open&&matchMedia('(min-width:1024px)').matches){
    const mount=$('immersiveStageMount')?.getBoundingClientRect();
-    if(mount){stage.style.setProperty('width','100%','important');stage.style.setProperty('height',`${Math.round(mount.height)}px`,'important');}
+   if(mount){
+    const mountEl=$('immersiveStageMount');
+    const layout=$('immersivePlayerLayout')?.getBoundingClientRect();
+    const transform=video.style.transform||'';
+    const rotationMatch=/rotate\((\d+)deg\)/.exec(transform);
+    const angle=rotationMatch?Number(rotationMatch[1])%360:0;
+    const rotated=angle===90||angle===270;
+    const sourceWidth=rotated?(video.videoHeight||9):(video.videoWidth||16);
+    const sourceHeight=rotated?(video.videoWidth||16):(video.videoHeight||9);
+    const desiredWidth=mount.width||mountEl.clientWidth;
+    const desiredHeight=sourceWidth>0?desiredWidth*(sourceHeight/sourceWidth):desiredWidth*9/16;
+    const layoutHeight=layout?.height||document.documentElement.clientHeight;
+    const availableHeight=Math.max(240,layoutHeight-24-34-28-52-40-32);
+    const mountedHeight=Math.min(desiredHeight,availableHeight);
+    const mountedWidth=Math.min(desiredWidth,mountedHeight*(sourceWidth/sourceHeight));
+    mountEl.style.height=`${Math.round(mountedHeight)}px`;
+    mountEl.style.width=`${Math.round(mountedWidth)}px`;
+    mountEl.style.margin=`0 auto`;
+    stage.style.setProperty('width','100%','important');stage.style.setProperty('height',`${Math.round(mountedHeight)}px`,'important');
+   }
   }else{
    stage.style.removeProperty('width');stage.style.removeProperty('height');
+   $('immersiveStageMount')?.style.removeProperty('height');
+   $('immersiveStageMount')?.style.removeProperty('width');
+   $('immersiveStageMount')?.style.removeProperty('margin');
   }
  }
 
@@ -531,6 +577,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   strokes.forEach((time,index)=>{
    const marker=document.createElement('button');
    marker.type='button';marker.className='marker tag';marker.title=`Tag ${index+1} · ${Number(time).toFixed(2)} s`;
+   marker.dataset.label='Tag';
    marker.style.left=((Number(time)/duration)*100)+'%';
    marker.addEventListener('click',()=>seek(Number(time)));
    timeline.append(marker);
@@ -539,6 +586,7 @@ window.addEventListener('DOMContentLoaded',()=>{
    const labels={start:'Start',breakout:'Breakout',turn:'Vending',finish:'Indslag'};
    const marker=document.createElement('button');
    marker.type='button';marker.className='marker '+event.type;marker.title=`${labels[event.type]||event.type} · ${Number(event.t).toFixed(2)} s`;
+   marker.dataset.label=labels[event.type]||event.type;
    marker.style.left=((Number(event.t)/duration)*100)+'%';
    marker.addEventListener('click',()=>seek(Number(event.t)));
    timeline.append(marker);
@@ -634,6 +682,11 @@ window.addEventListener('DOMContentLoaded',()=>{
  $('immersiveSound').addEventListener('click',()=> $('sound')?.click());
  $('immersiveRotateLeft').addEventListener('click',()=> $('rotateLeft')?.click());
  $('immersiveRotateRight').addEventListener('click',()=> $('rotateRight')?.click());
+ $('immersiveTap').addEventListener('click',()=> $('tap')?.click());
+ $('immersiveRaceStart').addEventListener('click',()=> $('raceStart')?.click());
+ $('immersiveBreakout').addEventListener('click',()=> $('breakout')?.click());
+ $('immersiveTurn').addEventListener('click',()=> $('turn')?.click());
+ $('immersiveFinish').addEventListener('click',()=> $('finish')?.click());
  $('immersiveCapture').addEventListener('click',()=>{
   $('freeze')?.click();
   confirm.textContent='Stilbillede gemt i analysen';
