@@ -190,6 +190,7 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
 .immersive-controls button.primary{background:#1687ca!important;border-color:#1687ca!important}
 .immersive-controls button.red{background:#d42d3f!important;border-color:#d42d3f!important}
 .immersive-controls button.blue{background:#1687ca!important;border-color:#1687ca!important}
+#playPause,#immersivePlay{width:48px!important;height:48px!important;min-height:48px!important;padding:0!important;border-radius:50%!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:20px!important;line-height:1!important}
 .immersive-controls .speeds{display:flex;gap:5px}.immersive-controls .speeds button.active{background:#1687ca!important}
 .immersive-registration{display:flex;align-items:center;gap:8px;height:40px;min-height:40px;flex:0 0 40px}
 .immersive-registration button{height:40px!important;min-height:40px!important;padding:8px 12px!important;background:#163b63!important;color:#fff!important;border:1px solid #29465E!important;border-radius:8px!important;box-shadow:none!important}
@@ -272,7 +273,8 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
  .immersive-data-compact span{display:block;font-size:13px;color:#fff;font-variant-numeric:tabular-nums}
  .immersive-data-compact .immersive-events{display:flex;flex-wrap:wrap;gap:4px}
  .immersive-data-compact .immersive-event{padding:3px 6px;border:1px solid #496B8A;border-radius:999px;font-size:12px}
- .immersive-details-toggle{width:calc(100% - 12px);margin:0 12px 8px 0!important;min-height:38px!important;height:38px!important;padding:7px 10px!important;background:#163B63!important;border-color:#496B8A!important;color:#fff!important;border-radius:7px!important}
+ .immersive-details-toggle{width:calc(100% - 12px);margin:0 12px 8px 0!important;min-height:38px!important;height:38px!important;padding:7px 10px!important;background:#163B63!important;border-color:#163B63!important;color:#fff!important;border-radius:7px!important}
+ .immersive-details-toggle:hover,.immersive-details-toggle:focus-visible{background:#0F365D!important;border-color:#0F365D!important;color:#fff!important}
  .immersive-details{min-height:0;margin-right:12px}
  .immersive-details #measureSection{margin:0!important}
  .immersive-details #measureSection h2,.immersive-details #measureSection #saveAndDataCompatibility{display:none!important}
@@ -316,7 +318,7 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
 <section class="card wide" id="uploadSection" hidden><h2>Upload ny video</h2><div class="row" style="align-items:flex-start"><section style="flex:1 1 260px"><h3>Vælg videofil</h3><label>Vælg video fra kamerarullen eller enhed<input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"></label></section><section style="flex:1 1 260px"><h3>Optag ny video</h3><label>Alternativ optagelse på enhed<input id="fileCamera" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" capture="environment"></label><div id="cameraUnsupported" class="note" hidden></div><video id="cameraPreview" muted playsinline hidden style="width:100%;max-height:260px;background:#091d2d;border-radius:8px"></video><div class="row"><button type="button" id="cameraStart" hidden>Start optagelse</button><button type="button" id="cameraStop" hidden>Stop optagelse</button></div></section></div><p id="selectedUploadFile" class="note" aria-live="polite">Ingen videofil valgt.</p><h3>Navngiv din video</h3><label>Videotitel (3-100 tegn)<input id="videoTitle" type="text" minlength="3" maxlength="100" placeholder="Valgfrit – systemet foreslår en titel"></label><button id="uploadVideo" type="button">Upload video</button><p id="uploadStatus" class="status" aria-live="polite"></p></section>
 <section class="card wide" id="videoChoiceSection" hidden><h2>Vælg eksisterende video</h2><div class="row" style="align-items:flex-end"><section style="flex:1 1 260px"><label id="analysisArchiveLabel">Svømmerens videoer<select id="analysisVideo"><option value="">Vælg video</option></select></label><button id="openAnalysisVideo" type="button">Åbn video til analyse</button></section></div><button id="openAnalysisArchive" type="button">Se tidligere analyser</button></section>
 <section class="card wide" id="videoSection" hidden><h2 id="videoSectionHeading">Aktuel videoanalyse</h2><div class="row"><button type="button" id="openImmersivePlayer">Stor afspiller</button></div><p id="immersiveMobileHint" class="note">Drej mobilen for stor afspiller</p><p id="analysisVideoHeader" class="note"></p><button type="button" id="backToVideoChoice">Tilbage til videovalget</button><div id="videoStage" class="video-stage"><video id="video" playsinline preload="metadata" muted></video></div><div class="row" id="playbackControls" aria-label="Videoafspilning">
-<button id="playPause" type="button">▶ Afspil</button>
+<button id="playPause" type="button" aria-label="Afspil video" title="Afspil video">▶</button>
 <label style="flex:1;min-width:150px">Position <input id="videoScrub" type="range" min="0" max="1000" step="1" value="0" style="width:100%" aria-label="Søg i video"></label>
 <span id="playbackTime" aria-live="off">0:00 / 0:00</span>
 </div><div class="row"><button id="sound" type="button" aria-pressed="false">🔇 Lyd</button><button id="rotateLeft" type="button">↶ Rotér 90° venstre</button><button id="rotateRight" type="button">↷ Rotér 90° højre</button><button id="rotateReset" type="button">Nulstil rotation</button></div><div id="rotationIntervals" hidden><h3>Rotation pr. tidsinterval</h3><div class="row"><button type="button" id="rotationStart">Sæt intervalstart</button><button type="button" id="rotationEnd">Sæt intervalslut og gem</button><button type="button" id="rotationClear">Ryd rotationsintervaller</button></div><p id="rotationDraft" class="note">Vælg rotation, sæt start og slut på tidslinjen.</p><div id="rotationList" class="note"></div></div><p class="note">Hvis kameraet vendes midt i optagelsen, kan rotation gemmes for hvert tidsinterval. Videoens orienteringsmetadata kan påvirke visningen.</p><p id="rotationInfo" class="note">Rotation: 0°. Ændrer kun visning og stilbilleder, ikke originalfilen.</p><div class="row"><button data-speed="0.25">0,25×</button><button data-speed="0.5">0,5×</button><button data-speed="1">1×</button><button id="prev">◀ Billede</button><button id="next">Billede ▶</button><button id="freeze">📸 Tag stilbillede</button></div><label id="seekField" hidden>Spring til tidspunkt (sekunder)<input id="seekSeconds" type="number" min="0" step="0.01" value="0"></label><button type="button" id="seekGo" hidden>Spring til tid</button><label id="fpsField" hidden>FPS til omtrentlig billednavigation<input id="fps" type="number" min="1" max="240" value="30"></label><p id="timeInfo" class="note" hidden></p></section>
@@ -416,7 +418,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  const $=id=>document.getElementById(id),stage=$('videoStage');if(!stage)return;
  const vid=$('video'),btn=$('playPause'),scrub=$('videoScrub'),time=$('playbackTime');
  const fmtTime=n=>{if(!Number.isFinite(n))return '0:00';return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')};
- const sync=()=>{const duration=Number.isFinite(vid.duration)?vid.duration:0;time.textContent=fmtTime(vid.currentTime)+' / '+fmtTime(duration);if(duration>0&&!scrub.matches(':active'))scrub.value=String(Math.round(vid.currentTime/duration*1000));btn.textContent=vid.paused?'▶ Afspil':'⏸ Pause'};
+ const sync=()=>{const duration=Number.isFinite(vid.duration)?vid.duration:0;time.textContent=fmtTime(vid.currentTime)+' / '+fmtTime(duration);if(duration>0&&!scrub.matches(':active'))scrub.value=String(Math.round(vid.currentTime/duration*1000));const playing=!vid.paused;btn.textContent=playing?'⏸':'▶';btn.setAttribute('aria-label',playing?'Pause afspilning':'Afspil video');btn.title=playing?'Pause afspilning':'Afspil video'};
  btn.addEventListener('click',()=>{if(vid.paused)vid.play().catch(()=>{});else vid.pause()});
  vid.addEventListener('click',()=>{if(vid.paused)vid.play().catch(error=>{time.textContent='Afspilning kunne ikke startes: '+(error?.message||'ukendt fejl')});else vid.pause()});
  scrub.addEventListener('input',()=>{if(Number.isFinite(vid.duration)&&vid.duration>0){const next=Number(scrub.value)/1000*vid.duration;if(Number.isFinite(next))try{vid.currentTime=Math.max(0,Math.min(next,vid.duration))}catch{}}});
@@ -496,7 +498,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     <div class="immersive-controls" aria-label="Videoafspilning">
      <span id="immersivePosition" class="immersive-time">0:00 / 0:00</span>
      <button type="button" id="immersivePrev" aria-label="Forrige billede">◀</button>
-     <button type="button" id="immersivePlay" class="primary">▶ Afspil</button>
+     <button type="button" id="immersivePlay" class="primary" aria-label="Afspil video" title="Afspil video">▶</button>
      <button type="button" id="immersiveNext" aria-label="Næste billede">▶</button>
      <div class="speeds"><button type="button" data-immersive-speed="0.25">0,25×</button><button type="button" data-immersive-speed="0.5">0,5×</button><button type="button" data-immersive-speed="1" class="active">1×</button></div>
      <button type="button" id="immersiveSound" aria-pressed="false">🔇</button>
@@ -628,7 +630,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(duration>0&&!precision.matches(':active'))precision.value=String(Math.round(current/duration*1000));
   const head=$('immersiveEventTimeline')?.querySelector('.playhead');
   if(head)head.style.left=(duration?Math.min(100,current/duration*100):0)+'%';
-  $('immersivePlay').textContent=video.paused?'▶ Afspil':'⏸ Pause';
+  const immersivePlaying=!video.paused;
+  $('immersivePlay').textContent=immersivePlaying?'⏸':'▶';
+  $('immersivePlay').setAttribute('aria-label',immersivePlaying?'Pause afspilning':'Afspil video');
+  $('immersivePlay').title=immersivePlaying?'Pause afspilning':'Afspil video';
   $('immersivePlay').dataset.playing=String(!video.paused);
   const position=$('immersivePosition');
   if(position)position.textContent=`${fmt(current)} / ${fmt(duration)}`;

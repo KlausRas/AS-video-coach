@@ -119,6 +119,12 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await expect(page.locator('#immersiveDataCompact')).toBeVisible();
   await expect(page.locator('#immersiveDetailsToggle')).toHaveText('Vis detaljerede målinger');
   await expect(page.locator('#immersiveDetails')).toBeHidden();
+  await expect(page.locator('#immersiveDetailsToggle')).toHaveCSS('background-color', 'rgb(22, 59, 99)');
+  await expect(page.locator('#immersiveDetailsToggle')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(page.locator('#immersivePlay')).toHaveCSS('width', '48px');
+  await expect(page.locator('#immersivePlay')).toHaveCSS('height', '48px');
+  await expect(page.locator('#immersivePlay')).toHaveCSS('border-radius', '50%');
+  await expect(page.locator('#immersivePlay')).toHaveAttribute('aria-label', 'Afspil video');
   await page.locator('#immersiveDetailsToggle').click();
   await expect(page.locator('#immersiveDetailsToggle')).toHaveText('Skjul detaljerede målinger');
   await expect(page.locator('#immersiveDetails')).toBeVisible();
