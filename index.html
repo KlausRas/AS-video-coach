@@ -305,15 +305,26 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
  .immersive-timeline .marker.finish:before{background:#ef4444}
  .immersive-timeline .marker.tag:before{width:8px;height:8px;border-radius:50%;background:#f6c84a}
  .immersive-stage-column>.immersive-precision{grid-row:3;height:44px;flex:0 0 44px}
+ .immersive-stage-column>.immersive-precision{
+  background-image:repeating-linear-gradient(90deg,#7A94A8 0,#7A94A8 1px,transparent 1px,transparent 10px);
+  background-position:0 50%;
+ }
+ .immersive-stage-column>.immersive-precision:before{
+  content:"";position:absolute;left:0;right:0;top:7px;bottom:7px;
+  border-bottom:1px solid #4A6680;
+  background:repeating-linear-gradient(90deg,#A9BDD0 0,#A9BDD0 2px,transparent 2px,transparent 50px);
+  pointer-events:none
+ }
  .immersive-stage-column>.immersive-precision input{height:44px}
  .immersive-stage-column>.immersive-precision input::-webkit-slider-runnable-track{height:44px}
  .immersive-stage-column>.immersive-precision input::-moz-range-track{height:44px}
- .immersive-stage-column>.immersive-controls{grid-row:4;min-height:52px;height:auto;flex:0 0 auto;flex-wrap:wrap;gap:6px}
+ .immersive-stage-column>.immersive-controls{grid-row:4;min-height:52px;height:auto;flex:0 0 auto;flex-wrap:nowrap;justify-content:center;gap:8px}
  .immersive-controls button,.immersive-controls #immersiveRotateLeft{display:inline-flex;min-height:44px!important;align-items:center;justify-content:center}
  .immersive-controls #immersiveCapture{display:inline-flex;max-width:none;min-height:44px!important;font-size:14px;flex:0 0 auto!important}
  .immersive-controls #immersiveSound,.immersive-controls #immersiveRotateLeft,.immersive-controls #immersiveRotateRight{width:44px;min-width:44px;padding:6px!important}
- .immersive-controls .speeds{gap:4px}
+ .immersive-controls .speeds{gap:8px}
  .immersive-controls .speeds button{min-width:48px;min-height:44px!important}
+ .immersive-controls #immersivePosition{margin-right:0;min-width:112px}
  #immersiveSide{display:none!important}
  .immersive-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
  .immersive-tabs button{min-height:44px!important}
@@ -326,6 +337,11 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
  .immersive-stage-column>.immersive-thumbs{grid-row:7;position:static;width:100%;max-height:106px;overflow-x:auto;background:transparent;border:0;border-radius:0;padding:4px 2px 6px}
  .immersive-stage-column>.immersive-thumbs.open{display:flex!important}
  .immersive-thumb{flex-basis:132px;height:82px}
+ .immersive-thumb{border:1px solid #29465E;background:#102A43}
+ .immersive-thumb img{background:#071827}
+ .immersive-thumb span{background:#102A43}
+ .immersive-thumb.latest{border:2px solid #3D6689}
+ .immersive-thumb.selected{border:2px solid #1687CA;outline:2px solid #1687CA;outline-offset:-2px;box-shadow:0 0 0 1px #071827}
  .immersive-topbar button{min-height:44px!important}
 }
 </style></head><body><header><div class="brand"><img src="aalborg-svoemmeklub-logo.jpg" alt="Aalborg Svømmeklub"><div><small>SWIM ANALYTICS</small><h1 id="personalHeading">SWIM ANALYTICS v0.9.13</h1><p id="trainerIdentity" class="note" hidden></p></div><button id="helpButton" type="button" aria-label="Åbn hjælp" title="Hjælp" aria-expanded="false">?</button><button id="logout" type="button">Log ud</button></div></header><main>
@@ -585,6 +601,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  let details=null;
  let detailsOpen=false;
  let thumbsVisible=true;
+ let selectedThumbIndex=null;
  const isIPadLayout=()=>matchMedia('(min-width:701px) and (max-width:1366px) and (orientation:landscape) and (pointer:coarse)').matches;
 
  function fitDesktopStage(){
@@ -699,13 +716,18 @@ window.addEventListener('DOMContentLoaded',()=>{
   const host=$('immersiveThumbs');
   host.replaceChildren();
   const frames=window.asLatestAnalysis?.()?.frames||[];
+  if(selectedThumbIndex!==null&&selectedThumbIndex>=frames.length)selectedThumbIndex=null;
   frames.forEach((frame,index)=>{
    const thumb=document.createElement('button');
-   thumb.type='button';thumb.className='immersive-thumb'+(index===frames.length-1?' latest':'');
+   const selected=selectedThumbIndex===null?(index===frames.length-1):(index===selectedThumbIndex);
+   thumb.type='button';thumb.className='immersive-thumb'+(index===frames.length-1?' latest':'')+(selected?' selected':'');
    const img=document.createElement('img');img.src=frame.image||'';img.alt=`Stilbillede ved ${Number(frame.time||0).toFixed(2)} s`;
    const label=document.createElement('span');label.textContent=`${Number(frame.time||0).toFixed(2)} s`;
    thumb.append(img,label);
    thumb.addEventListener('click',()=>{
+    selectedThumbIndex=index;
+    host.querySelectorAll('.immersive-thumb').forEach(card=>card.classList.remove('selected'));
+    thumb.classList.add('selected');
     seek(Number(frame.time||0));
     setTab('frames');
     const cards=$('frameList')?.querySelectorAll('article');

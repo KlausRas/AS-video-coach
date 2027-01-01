@@ -41,16 +41,24 @@ try {
   await page.locator('#immersivePlayer').waitFor({state:'visible'});
   await page.waitForTimeout(500);
   for(const [w,h] of [[width,height]]){
-    await page.locator('#immersivePlayerLayout').evaluate(e=>e.scrollTop=e.scrollHeight);
-    await page.screenshot({path:`${out}/ipad-touch-${w}x${h}.png`});
+    await page.locator('#immersivePlayerLayout').evaluate(e=>e.scrollTop=0);
+    await page.screenshot({path:`${out}/pr42-ipad-final-${w}x${h}-visible.png`});
     const m=await page.evaluate(()=>{
       const rect=e=>{let r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}};
       const ids=['immersiveStageMount','immersiveEventTimeline','immersivePrecision','immersiveRegistration','immersiveThumbsToggle','immersiveThumbs'];
       const elems=Object.fromEntries(ids.map(id=>[id,rect(document.getElementById(id))]));
+      const control=document.querySelector('.immersive-controls');
+      const controlButtons=[...control.querySelectorAll('button')].filter(e=>e.getClientRects().length).map(e=>({id:e.id||e.textContent.trim(),...rect(e)}));
+      const controlPosition=rect(document.querySelector('#immersivePosition'));
+      const controlSpeeds=rect(control.querySelector('.speeds'));
+      const controlCapture=rect(document.querySelector('#immersiveCapture'));
       const buttons=[...document.querySelectorAll('.immersive-topbar button,.immersive-controls button,.immersive-tabs button,.immersive-registration button,#immersiveThumbsToggle')].filter(e=>e.getClientRects().length).map(e=>({id:e.id||e.textContent.trim(),...rect(e)}));
       const v=document.querySelector('#video'),l=document.querySelector('#immersivePlayerLayout'),s=getComputedStyle(v);
       const rail=document.querySelector('#videoSection .swim-rail'),entry=document.querySelector('#openImmersivePlayer');
-      return {viewport:[innerWidth,innerHeight],coarse:matchMedia('(pointer:coarse)').matches,tabletMedia:matchMedia('(min-width:701px) and (max-width:1366px) and (orientation:landscape) and (pointer:coarse)').matches,landscape:matchMedia('(orientation:landscape)').matches,touchPoints:navigator.maxTouchPoints,layoutColumns:getComputedStyle(l).gridTemplateColumns,layoutRows:getComputedStyle(l).gridTemplateRows,stageColumnDisplay:getComputedStyle(document.querySelector('.immersive-stage-column')).display,sideDisplay:getComputedStyle(document.querySelector('#immersiveSide')).display,rail:rail?{rect:rect(rail),display:getComputedStyle(rail).display,parent:rail.parentElement.className}:null,entry:{rect:rect(entry),display:getComputedStyle(entry).display},documentWidth:document.documentElement.scrollWidth,layoutWidth:l.clientWidth,layoutScrollWidth:l.scrollWidth,elems,buttons,intrinsic:[v.videoWidth,v.videoHeight],video:rect(v),fit:s.objectFit,registrationParent:document.querySelector('#immersiveRegistration').parentElement.className};
+      const precision=document.querySelector('.immersive-stage-column>.immersive-precision');
+      const precisionStyle=getComputedStyle(precision);
+      const precisionBefore=getComputedStyle(precision,'::before');
+      return {viewport:[innerWidth,innerHeight],coarse:matchMedia('(pointer:coarse)').matches,tabletMedia:matchMedia('(min-width:701px) and (max-width:1366px) and (orientation:landscape) and (pointer:coarse)').matches,landscape:matchMedia('(orientation:landscape)').matches,touchPoints:navigator.maxTouchPoints,layoutColumns:getComputedStyle(l).gridTemplateColumns,layoutRows:getComputedStyle(l).gridTemplateRows,stageColumnDisplay:getComputedStyle(document.querySelector('.immersive-stage-column')).display,sideDisplay:getComputedStyle(document.querySelector('#immersiveSide')).display,rail:rail?{rect:rect(rail),display:getComputedStyle(rail).display,parent:rail.parentElement.className}:null,entry:{rect:rect(entry),display:getComputedStyle(entry).display},documentWidth:document.documentElement.scrollWidth,layoutWidth:l.clientWidth,layoutScrollWidth:l.scrollWidth,elems,buttons,controlButtons,controlPosition,controlSpeeds,controlCapture,precision:{backgroundImage:precisionStyle.backgroundImage,majorBackgroundImage:precisionBefore.backgroundImage},intrinsic:[v.videoWidth,v.videoHeight],video:rect(v),fit:s.objectFit,registrationParent:document.querySelector('#immersiveRegistration').parentElement.className};
     });
     console.log('METRICS '+JSON.stringify(m));
     fs.writeFileSync(`${out}/ipad-layout-metrics-${w}.json`,JSON.stringify(m,null,2));
@@ -69,6 +77,16 @@ try {
       const regs=m.buttons.filter(b=>['immersiveTap','immersiveRaceStart','immersiveBreakout','immersiveTurn','immersiveFinish'].includes(b.id));
       assert(regs.length===5&&regs.every(b=>Math.abs(b.y-regs[0].y)<1),'five controls are not on one row '+JSON.stringify(regs));
       assert(m.sideDisplay==='none','right side panel is not removed');
+      const controls=m.controlButtons;
+      assert(controls.length>=9,'immersive control group is incomplete');
+      const groupLeft=Math.min(...controls.map(b=>b.x),m.elems.immersiveStageMount.x);
+      const groupRight=Math.max(...controls.map(b=>b.right),m.elems.immersiveStageMount.right);
+      const stageCenter=m.elems.immersiveEventTimeline.x+m.elems.immersiveEventTimeline.w/2;
+      const controlLeft=Math.min(m.controlPosition.x,...controls.map(b=>b.x));
+      const controlRight=Math.max(m.controlCapture.right,...controls.map(b=>b.right));
+      assert(Math.abs((controlLeft+controlRight)/2-stageCenter)<2,'video controls are not centered '+JSON.stringify({controlLeft,controlRight,stageCenter,controls}));
+      for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){const x=controls[i],y=controls[j];assert(!(x.x<y.right-1&&x.right>y.x+1&&x.y<y.bottom-1&&x.bottom>y.y+1),`${x.id} overlaps ${y.id}`)}
+      assert(m.precision.backgroundImage.includes('repeating-linear-gradient')&&m.precision.majorBackgroundImage.includes('repeating-linear-gradient'),'precision subdivisions are missing');
     });
     await check(`${w}x${h} primary section overlaps`,async()=>{
       let a=['immersiveStageMount','immersiveEventTimeline','immersivePrecision','immersiveRegistration','immersiveThumbsToggle','immersiveThumbs'].map(id=>[id,m.elems[id]]);
@@ -94,6 +112,9 @@ try {
     const count=await page.locator('#frameList article').count();
     assert(count>=before+3,`expected at least three shared frames: ${before} -> ${count}`);
     assert((await page.locator('#immersiveThumbs .immersive-thumb').count())>=3,'three thumbnails not rendered');
+    assert(await page.locator('#immersiveThumbs .immersive-thumb.selected').count()===1,'selected thumbnail is not highlighted');
+    const thumbStyle=await page.locator('#immersiveThumbs .immersive-thumb.selected').evaluate(e=>{const s=getComputedStyle(e);return {border:s.borderColor,outline:s.outlineColor,outlineWidth:s.outlineWidth}});
+    assert(thumbStyle.outline.includes('22, 135, 202')||thumbStyle.border.includes('22, 135, 202'),'selected thumbnail lacks blue border');
     await page.evaluate(()=>{
       const host=document.querySelector('#immersiveThumbs');
       host.dataset.force='true';
@@ -103,7 +124,7 @@ try {
     });
     await page.waitForTimeout(500);
     await page.locator('#immersivePlayerLayout').evaluate(e=>e.scrollTop=e.scrollHeight);
-    await page.screenshot({path:`${out}/ipad-three-thumbnails-${width}x${height}.png`});
+    await page.screenshot({path:`${out}/pr42-ipad-final-${width}x${height}-three-thumbnails.png`});
   });
   await check('scroll rows and test touch reachability',async()=>{
     await page.locator('#immersivePlayerLayout').evaluate(e=>{e.scrollTop=0});
@@ -147,7 +168,7 @@ try {
   console.log('THUMB-METRICS '+JSON.stringify(await page.evaluate(()=>{let l=document.querySelector('#immersivePlayerLayout'),t=document.querySelector('#immersiveThumbs'),r=t.getBoundingClientRect();return {scrollTop:l.scrollTop,scrollHeight:l.scrollHeight,clientHeight:l.clientHeight,thumbRect:{x:r.x,y:r.y,width:r.width,height:r.height},windowHeight:innerHeight}})));
   await page.screenshot({path:`${out}/ipad-thumbnail-strip-visible.png`});
   await check('thumbnail actually visible and unclipped',async()=>{const info=await page.locator('#immersiveThumbs').evaluate(e=>{const r=e.getBoundingClientRect(),child=e.querySelector('.immersive-thumb'),c=child?.getBoundingClientRect();return {rect:{top:r.top,bottom:r.bottom,height:r.height},child:c?{top:c.top,bottom:c.bottom,height:c.height}:null,viewportHeight:innerHeight}});assert(info.child&&info.rect.height>=info.child.height&&info.child.top>=info.rect.top&&info.child.bottom<=info.rect.bottom&&info.child.bottom<=info.viewportHeight,'thumbnail clipped '+JSON.stringify(info));});
-  await check('hide/show thumbnails',async()=>{await tap('#immersiveThumbsToggle');assert(await page.locator('#immersiveThumbsToggle').getAttribute('aria-expanded')==='false','expanded not false');assert(!(await page.locator('#immersiveThumbs').isVisible()),'strip still visible');await page.screenshot({path:`${out}/ipad-thumbnail-strip-hidden.png`});await tap('#immersiveThumbsToggle');assert(await page.locator('#immersiveThumbs').isVisible(),'strip not visible after show');});
+  await check('hide/show thumbnails',async()=>{await tap('#immersiveThumbsToggle');assert(await page.locator('#immersiveThumbsToggle').getAttribute('aria-expanded')==='false','expanded not false');assert(!(await page.locator('#immersiveThumbs').isVisible()),'strip still visible');await page.screenshot({path:`${out}/pr42-ipad-final-${width}x${height}-hidden.png`});await tap('#immersiveThumbsToggle');assert(await page.locator('#immersiveThumbs').isVisible(),'strip not visible after show');});
   await check('event registration shared analysis',async()=>{
     for(const [index,id] of ['immersiveTap','immersiveRaceStart','immersiveBreakout','immersiveTurn','immersiveFinish'].entries()){
       const time=0.5+index*0.6;
