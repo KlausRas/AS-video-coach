@@ -161,6 +161,266 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
  .compare-source-picker{grid-template-columns:1fr}
  .compare-source-picker button{min-height:44px!important}
 }
+</style><style id="sa-immersive-player">
+:root{--sa-immersive-navy:#071827;--sa-immersive-panel:#143451;--sa-immersive-secondary:#102A43;--sa-immersive-blue:#0878F9;--sa-immersive-red:#C8102E;--sa-immersive-text-secondary:#B8CADB;--sa-immersive-border:#29465E}
+#immersivePlayer{position:fixed;inset:0;z-index:3000;display:none;width:100vw;height:100dvh;background:var(--sa-immersive-navy);color:#fff;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#immersivePlayer.open{display:grid;grid-template-rows:52px minmax(0,1fr)}
+.immersive-topbar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid #294866;background:#09233f}
+.immersive-topbar strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.immersive-topbar button{min-height:40px!important;padding:8px 12px!important;background:#163b63!important;color:#fff!important;border-color:#3d6689!important;box-shadow:none!important}
+#immersivePlayerLayout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:8px;min-height:0;padding:8px}
+.immersive-stage-column{min-width:0;min-height:0;display:flex;flex-direction:column;gap:6px}
+#immersiveStageMount{flex:1 1 auto;min-height:0;display:flex}
+.immersive-stage-column #videoSection{display:flex!important;flex:1 1 auto;width:100%;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.immersive-stage-column #videoSection h2,.immersive-stage-column #videoSection>p,.immersive-stage-column #backToVideoChoice,.immersive-stage-column #rotationIntervals,.immersive-stage-column #rotationInfo,.immersive-stage-column #seekField,.immersive-stage-column #seekGo,.immersive-stage-column #fpsField,.immersive-stage-column #timeInfo,.immersive-stage-column #videoSection>.row:nth-of-type(2),.immersive-stage-column #playbackControls,.immersive-stage-column #videoToolbar,.immersive-stage-column #freeze{display:none!important}
+.immersive-stage-column #videoStage{width:100%;flex:1 1 auto;min-height:0;height:100%;max-height:none;aspect-ratio:auto;border-radius:9px!important;background:#020914!important}
+.immersive-stage-column #video{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important}
+.immersive-timeline,.immersive-precision{position:relative;width:100%;height:28px;border-radius:7px;background:#102d4a;border:1px solid #315171;touch-action:none}
+.immersive-timeline{height:34px}
+.immersive-timeline .marker{position:absolute;top:9px;width:8px;height:16px;transform:translateX(-50%);border-radius:3px;border:1px solid rgba(255,255,255,.9);cursor:pointer;padding:0!important;min-height:0!important}
+.immersive-timeline .marker.tag{background:#f6c84a;border-radius:50%;width:8px;height:8px;top:13px}
+.immersive-timeline .marker.start{background:#6ee7b7}.immersive-timeline .marker.breakout{background:#60a5fa}.immersive-timeline .marker.turn{background:#f97316}.immersive-timeline .marker.finish{background:#ef4444}
+.immersive-timeline .playhead{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;transform:translateX(-1px)}
+.immersive-precision input{position:absolute;left:0;right:88px;width:calc(100% - 88px);height:100%;margin:0;opacity:.88;accent-color:#1687ca}
+.immersive-position{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:#dbeeff}
+.immersive-controls{display:flex;gap:8px;align-items:center;min-height:52px;flex-wrap:nowrap}
+.immersive-controls button{min-height:44px!important;padding:8px 10px!important;background:#163b63!important;color:#fff!important;border-color:#29465E!important;box-shadow:none!important}
+.immersive-time{margin-right:auto;min-width:112px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#FFFFFF}
+.immersive-controls #immersivePrev,.immersive-controls #immersiveNext,.immersive-controls #immersiveSound,.immersive-controls #immersiveRotateLeft,.immersive-controls #immersiveRotateRight{width:44px;padding:8px 6px!important}
+.immersive-controls button.primary{background:#1687ca!important;border-color:#1687ca!important}
+.immersive-controls button.red{background:#d42d3f!important;border-color:#d42d3f!important}
+.immersive-controls button.blue{background:#1687ca!important;border-color:#1687ca!important}
+#playPause,#immersivePlay{width:48px!important;height:48px!important;min-height:48px!important;padding:0!important;border-radius:50%!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:20px!important;line-height:1!important}
+.immersive-controls .speeds{display:flex;gap:5px}.immersive-controls .speeds button.active{background:#1687ca!important}
+.immersive-registration{display:flex;align-items:center;gap:8px;height:40px;min-height:40px;flex:0 0 40px}
+.immersive-registration button{height:40px!important;min-height:40px!important;padding:8px 12px!important;background:#163b63!important;color:#fff!important;border:1px solid #29465E!important;border-radius:8px!important;box-shadow:none!important}
+.immersive-registration button.red{background:#C8102E!important;border-color:#C8102E!important;color:#fff!important;font-weight:800!important}
+.immersive-thumbs{display:none;gap:8px;overflow-x:auto;padding:4px 2px 6px;max-height:106px}
+.immersive-thumbs.open{display:flex}.immersive-thumb{position:relative;flex:0 0 148px;height:88px;border:1px solid #3d6689;border-radius:8px;overflow:hidden;background:#020914;color:#fff}
+.immersive-thumb img{width:100%;height:62px;object-fit:contain;background:#020914}.immersive-thumb span{display:block;height:24px;padding:3px 5px;font-size:11px;text-align:center}
+.immersive-thumb.latest{border:2px solid #1687ca}
+.immersive-side{min-height:0;border-left:1px solid #294866;padding-left:10px;overflow:hidden;display:flex;flex-direction:column}
+.immersive-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:0 0 auto}
+.immersive-tabs button{min-height:44px!important;background:#163b63!important;color:#fff!important;border-color:#3d6689!important;box-shadow:none!important}
+.immersive-tabs button.active{background:#1687ca!important;border-color:#1687ca!important}
+.immersive-workspace{min-height:0;overflow:auto;margin-top:8px}
+.immersive-workspace #measureSection,.immersive-workspace #drawSection{display:none!important;margin:0!important;padding:10px!important;border:1px solid #315171!important;border-radius:9px!important;background:#0d2a52!important;color:#fff!important;box-shadow:none!important}
+.immersive-workspace #measureSection[data-active="true"],.immersive-workspace #drawSection[data-active="true"]{display:block!important}
+.immersive-workspace h2,.immersive-workspace h3,.immersive-workspace label,.immersive-workspace .note{color:#fff!important}.immersive-workspace input,.immersive-workspace select,.immersive-workspace textarea{background:#102d4a!important;color:#fff!important;border-color:#496b8a!important}.immersive-workspace .status{background:#102d4a!important;color:#fff!important}
+.immersive-workspace #frameList{max-height:170px;overflow:auto}.immersive-workspace #frameList article{grid-template-columns:92px 1fr!important}
+.immersive-workspace #frameList img{width:92px!important}
+.immersive-confirm{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:3100;display:none;padding:9px 14px;border-radius:999px;background:#1687ca;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.immersive-confirm.show{display:block}
+#openImmersivePlayer,#immersiveMobileHint{display:none}
+#openImmersivePlayer.show{display:inline-flex}
+#immersiveMobileHint.show{display:block}
+@media(min-width:701px){.immersive-thumbs.open{display:flex}}
+@media(max-width:900px){#immersivePlayerLayout{grid-template-columns:minmax(0,1fr) 290px}.immersive-thumbs.open{max-height:96px}.immersive-thumb{flex-basis:132px;height:82px}}
+@media(max-width:700px){body{padding-bottom:0}#immersivePlayer.open{grid-template-rows:46px minmax(0,1fr)}#immersivePlayerLayout{grid-template-columns:1fr;gap:6px;padding:6px}.immersive-side{position:absolute;right:6px;bottom:58px;width:min(330px,calc(100vw - 12px));max-height:min(62dvh,430px);border:1px solid #315171;border-radius:10px;background:#071d49;padding:8px;transform:translateX(calc(100% + 12px));transition:transform .18s ease;z-index:5}.immersive-side.open{transform:translateX(0)}.immersive-stage-column{height:100%}.immersive-stage-column #videoStage{max-height:calc(100dvh - 205px)}.immersive-controls{flex-wrap:nowrap}.immersive-controls button{flex:1 1 auto!important;padding:8px 5px!important}.immersive-controls .speeds{flex:0 1 auto}.immersive-controls #immersiveCapture{flex:0 0 44px!important;font-size:0}.immersive-controls #immersiveCapture:before{content:"📷";font-size:18px}.immersive-thumbs{position:absolute;right:6px;bottom:58px;width:min(330px,calc(100vw - 12px));max-height:112px;background:#071d49;border:1px solid #315171;border-radius:9px;z-index:6}.immersive-thumbs.open{display:flex}}
+@media(max-width:700px) and (orientation:portrait){
+ #videoSection{padding:10px!important}
+ #videoStage{width:100%!important;height:auto!important;min-height:0!important;aspect-ratio:16/9!important}
+ #videoStage video{width:100%!important;height:100%!important;object-fit:contain!important}
+ #playbackControls{gap:6px!important}
+ #playbackControls label{flex:1 1 180px!important;min-width:0!important}
+ #measureSection #tap{width:100%!important}
+ #measureSection .row button{flex:1 1 calc(50% - 4px)!important}
+ #immersiveRegistration{height:auto!important;min-height:44px!important}
+}
+@media(max-width:700px) and (orientation:portrait){.immersive-stage-column #videoStage{max-height:38dvh}.immersive-controls{overflow-x:auto}.immersive-controls button{flex:0 0 auto!important}.immersive-thumbs{bottom:52px}}
+@media(max-width:700px) and (orientation:portrait){
+ #playPause{flex:0 0 48px!important;width:48px!important;height:48px!important;min-height:48px!important;border-radius:50%!important}
+}
+@media(orientation:landscape) and (max-height:500px){#immersivePlayer.open{grid-template-rows:42px minmax(0,1fr)}.immersive-topbar{padding:3px 8px}.immersive-topbar button{min-height:36px!important}.immersive-timeline{height:28px}.immersive-timeline .marker{top:5px}.immersive-timeline .marker.tag{top:9px}.immersive-controls{min-height:36px}.immersive-controls button{min-height:36px!important}.immersive-thumbs{bottom:46px}}
+@media(min-width:1024px) and (max-width:1279px){
+ .immersive-controls #immersiveRotateLeft{display:none}
+ .immersive-controls #immersiveCapture{max-width:150px}
+}
+@media(min-width:1024px){
+ #immersivePlayer.open{grid-template-rows:52px minmax(0,1fr)}
+ #immersivePlayerLayout{grid-template-columns:minmax(0,1fr) clamp(260px,25%,360px);gap:14px;padding:12px 24px 12px}
+ .immersive-topbar{height:52px;padding:6px 24px;background:#071827;border-bottom:1px solid #29465E}
+ .immersive-topbar button{min-height:40px!important}
+ .immersive-stage-column{gap:8px}
+ #immersiveStageMount{position:relative;flex:0 0 auto;width:100%}
+ .immersive-stage-column #videoSection{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important}
+ .immersive-stage-column #videoStage{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0;max-height:none;aspect-ratio:auto;background:#071827!important;border-radius:8px!important}
+ .immersive-timeline{height:34px;flex:0 0 34px;background:#102A43;border-color:#29465E}
+ .immersive-timeline:before{content:"";position:absolute;left:0;right:0;top:7px;height:1px;background:#4A6680}
+ .immersive-timeline .marker{top:17px;height:12px;width:10px;font-size:0}
+ .immersive-timeline .marker:after{position:absolute;left:50%;bottom:15px;transform:translateX(-50%);color:#fff;font-size:10px;line-height:12px;font-weight:800;white-space:nowrap;text-shadow:0 1px 2px #071827;content:attr(data-label)}
+ .immersive-timeline .marker.tag{top:19px;width:7px;height:7px}
+ .immersive-timeline .marker.tag:after{display:none}
+ .immersive-timeline .playhead{z-index:3;top:-2px;bottom:-2px;width:2px;box-shadow:0 0 0 1px #071827}
+ .immersive-precision{height:28px;flex:0 0 28px;background:#102A43;border-color:#29465E;background-image:repeating-linear-gradient(90deg,#7A94A8 0,#7A94A8 1px,transparent 1px,transparent 10px)}
+ .immersive-precision:before{content:"";position:absolute;left:0;right:0;top:0;height:7px;border-bottom:1px solid #5C7891;background:repeating-linear-gradient(90deg,#A9BDD0 0,#A9BDD0 1px,transparent 1px,transparent 50px);pointer-events:none}
+ .immersive-precision input{left:0;right:0;width:100%;height:28px;top:0;opacity:1;z-index:2;background:transparent;border:0!important;padding:0!important;box-shadow:none}
+ .immersive-precision input::-webkit-slider-runnable-track{height:28px;background:transparent}
+ .immersive-precision input::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:26px;margin-top:1px;border-radius:1px;background:#fff;box-shadow:0 0 0 1px #071827}
+ .immersive-precision input::-moz-range-track{height:28px;background:transparent}
+ .immersive-precision input::-moz-range-thumb{width:3px;height:26px;border:0;border-radius:1px;background:#fff;box-shadow:0 0 0 1px #071827}
+ .immersive-controls{height:52px;min-height:52px;flex:0 0 52px}
+ .immersive-controls button{height:40px;min-height:40px!important}
+ .immersive-controls button.primary{height:48px;min-height:48px!important}
+ .immersive-controls button.primary{background:#0878F9!important;border-color:#0878F9!important;width:48px;min-width:48px;height:48px;border-radius:50%;font-size:0}
+ .immersive-controls button.primary:before{content:"▶";font-size:20px}
+ .immersive-controls button.primary[data-playing="true"]:before{content:"Ⅱ"}
+ .immersive-controls .speeds button{min-width:52px}
+ .immersive-controls #immersiveCapture{margin-left:4px;min-height:44px!important;background:#0878F9!important;border-color:#0878F9!important;border-radius:8px}
+ .immersive-side{width:auto;min-width:0;max-width:none;border-left:1px solid #29465E;border-radius:8px 0 0 8px;padding:10px 0 10px 12px;background:#071827}
+ .immersive-tabs{padding-right:12px}
+ .immersive-tabs button{min-height:40px!important;border-radius:6px}
+ .immersive-tabs button.active{background:#0878F9!important;border-color:#0878F9!important}
+ .immersive-workspace{padding-right:12px;margin-top:10px}
+ .immersive-workspace #measureSection,.immersive-workspace #drawSection{background:#143451!important;border-color:#29465E!important}
+ .immersive-workspace #measureSection button,.immersive-workspace #drawSection button{min-height:36px!important;box-sizing:border-box}
+ .immersive-workspace #tap{background:#C8102E!important;border-color:#C8102E!important}
+ .immersive-workspace #raceStart,.immersive-workspace #breakout,.immersive-workspace #turn,.immersive-workspace #finish{min-width:0;flex:1 1 0}
+ .immersive-workspace #frameList{max-height:none}
+ .immersive-stage-column>.immersive-registration{display:none}
+ .immersive-side>.immersive-registration{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;height:auto;min-height:0;margin:8px 12px 8px 0;flex:0 0 auto}
+ .immersive-side>.immersive-registration button{width:100%;height:38px!important;min-height:38px!important;padding:7px 6px!important;font-size:13px!important;border-radius:7px!important}
+ .immersive-side>.immersive-registration #immersiveTap{grid-column:1/-1;background:#C8102E!important;border-color:#C8102E!important;color:#fff!important}
+ .immersive-data-compact{display:grid;gap:6px;margin:8px 12px 8px 0;padding:9px 10px;border:1px solid #29465E;border-radius:8px;background:#102A43}
+ .immersive-data-compact strong{display:block;font-size:12px;color:#B8CADB;margin-bottom:2px}
+ .immersive-data-compact span{display:block;font-size:13px;color:#fff;font-variant-numeric:tabular-nums}
+ .immersive-data-compact .immersive-events{display:flex;flex-wrap:wrap;gap:4px}
+ .immersive-data-compact .immersive-event{padding:3px 6px;border:1px solid #496B8A;border-radius:999px;font-size:12px}
+ .immersive-details-toggle{width:calc(100% - 12px);margin:0 12px 8px 0!important;min-height:38px!important;height:38px!important;padding:7px 10px!important;background:#163B63!important;border-color:#163B63!important;color:#fff!important;border-radius:7px!important}
+ .immersive-details-toggle:hover,.immersive-details-toggle:focus-visible{background:#0F365D!important;border-color:#0F365D!important;color:#fff!important}
+ .immersive-details{min-height:0;margin-right:12px}
+ .immersive-details #measureSection{margin:0!important}
+ .immersive-details #measureSection h2,.immersive-details #measureSection #saveAndDataCompatibility{display:none!important}
+ .immersive-details #tap{display:none!important}
+ .immersive-details #raceStart,.immersive-details #breakout,.immersive-details #turn,.immersive-details #finish{display:none!important}
+ .immersive-thumbs{display:none!important}
+}
+#immersiveThumbsToggle{display:none}
+@media (min-width:701px) and (max-width:1366px) and (orientation:landscape) and (pointer:coarse){
+ #immersivePlayerLayout{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:6px;padding:8px 12px 16px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+ .immersive-stage-column{display:contents}
+ #immersiveStageMount{grid-row:1;position:relative;flex:none;width:100%;margin:0!important}
+ .immersive-stage-column #videoSection{position:relative!important;inset:auto!important;display:block!important;width:100%!important;height:100%!important}
+ .immersive-stage-column #openImmersivePlayer{display:none!important}
+ .immersive-stage-column #videoSection .swim-layout{display:block!important;width:100%;margin:0!important}
+ .immersive-stage-column #videoSection .swim-layout>.swim-rail{display:none!important}
+ .immersive-stage-column #videoStage{position:relative!important;inset:auto!important;width:100%!important;height:100%!important;min-height:0;max-height:none;aspect-ratio:auto;background:#071827!important}
+ .immersive-stage-column #video{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important}
+ .immersive-stage-column #videoStage,.immersive-stage-column #video{touch-action:pan-y}
+ #immersiveEventTimeline{grid-row:2;height:44px;flex:0 0 44px;overflow-x:clip}
+ #immersiveEventTimeline:before{top:21px}
+ .immersive-timeline .marker{top:0;width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;border:0!important;border-radius:0;background:transparent!important}
+ #immersiveEventTimeline .marker:after{top:0;bottom:auto}
+ .immersive-timeline .marker:before{content:"";position:absolute;left:50%;top:50%;width:8px;height:16px;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.9);border-radius:3px;background:#60a5fa}
+ .immersive-timeline .marker.start:before{background:#6ee7b7}
+ .immersive-timeline .marker.breakout:before{background:#60a5fa}
+ .immersive-timeline .marker.turn:before{background:#f97316}
+ .immersive-timeline .marker.finish:before{background:#ef4444}
+ .immersive-timeline .marker.tag:before{width:8px;height:8px;border-radius:50%;background:#f6c84a}
+ .immersive-stage-column>.immersive-precision{grid-row:3;height:44px;flex:0 0 44px}
+ .immersive-stage-column>.immersive-precision{
+  background-image:repeating-linear-gradient(90deg,#7A94A8 0,#7A94A8 1px,transparent 1px,transparent 10px);
+  background-position:0 50%;
+ }
+ .immersive-stage-column>.immersive-precision:before{
+  content:"";position:absolute;left:0;right:0;top:7px;bottom:7px;
+  border-bottom:1px solid #4A6680;
+  background:repeating-linear-gradient(90deg,#A9BDD0 0,#A9BDD0 2px,transparent 2px,transparent 50px);
+  pointer-events:none
+ }
+ .immersive-stage-column>.immersive-precision input{height:44px}
+ .immersive-stage-column>.immersive-precision input::-webkit-slider-runnable-track{height:44px}
+ .immersive-stage-column>.immersive-precision input::-moz-range-track{height:44px}
+ .immersive-stage-column>.immersive-controls{grid-row:4;min-height:52px;height:auto;flex:0 0 auto;flex-wrap:nowrap;justify-content:center;gap:8px}
+ .immersive-controls button,.immersive-controls #immersiveRotateLeft{display:inline-flex;min-height:44px!important;align-items:center;justify-content:center}
+ .immersive-controls #immersiveCapture{display:inline-flex;max-width:none;min-height:44px!important;font-size:14px;flex:0 0 auto!important}
+ .immersive-controls #immersiveSound,.immersive-controls #immersiveRotateLeft,.immersive-controls #immersiveRotateRight{width:44px;min-width:44px;padding:6px!important}
+ .immersive-controls .speeds{gap:8px}
+ .immersive-controls .speeds button{min-width:48px;min-height:44px!important}
+ .immersive-controls #immersivePosition{margin-right:0;min-width:112px}
+ #immersiveSide{display:none!important}
+ .immersive-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .immersive-tabs button{min-height:44px!important}
+ .immersive-workspace{max-height:160px;overflow:auto;margin-top:6px;padding:0}
+ #immersiveSide .immersive-workspace #measureSection button,#immersiveSide .immersive-workspace #drawSection button{min-height:44px!important}
+ .immersive-stage-column>.immersive-registration{grid-row:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%;height:auto;min-height:0;flex:none;margin:0}
+ .immersive-stage-column>.immersive-registration button{width:100%;height:44px!important;min-height:44px!important;padding:6px!important;font-size:clamp(11px,1.4vw,14px)!important}
+ .immersive-stage-column>.immersive-registration #immersiveTap{grid-column:auto}
+ #immersiveThumbsToggle{grid-row:6;display:inline-flex;justify-self:start;min-height:44px;align-items:center;background:#163b63;color:#fff;border:1px solid #29465E;border-radius:8px;padding:8px 12px}
+ .immersive-stage-column>.immersive-thumbs{grid-row:7;position:static;width:100%;max-height:106px;overflow-x:auto;background:transparent;border:0;border-radius:0;padding:4px 2px 6px}
+ .immersive-stage-column>.immersive-thumbs.open{display:flex!important}
+ .immersive-thumb{flex-basis:132px;height:82px}
+ .immersive-thumb{border:1px solid #29465E;background:#102A43}
+ .immersive-thumb img{background:#071827}
+ .immersive-thumb span{background:#102A43}
+ .immersive-thumb.latest{border:2px solid #3D6689}
+ .immersive-thumb.selected{border:2px solid #1687CA;outline:2px solid #1687CA;outline-offset:-2px;box-shadow:0 0 0 1px #071827}
+ .immersive-topbar button{min-height:44px!important}
+}
+@media (max-width:932px) and (orientation:landscape){
+ #immersivePlayerLayout{grid-template-columns:minmax(0,1fr)!important}
+ #immersiveSide{display:none!important}
+ .immersive-stage-column{display:flex!important}
+ #immersiveStageMount{position:relative!important;flex:0 0 clamp(132px,calc(100dvh - 238px),190px)!important;width:100%!important;height:clamp(132px,calc(100dvh - 238px),190px)!important;margin:0!important}
+ .immersive-stage-column #videoSection{position:relative!important;inset:auto!important;display:block!important;width:100%!important;height:100%!important}
+ .immersive-stage-column #videoStage{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important}
+ .immersive-stage-column #video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important}
+ .immersive-stage-column>.immersive-registration{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;height:44px!important;min-height:44px!important;flex:0 0 44px!important;width:100%!important;margin:0!important}
+ .immersive-stage-column>.immersive-registration button{width:100%!important;height:44px!important;min-height:44px!important;padding:5px 3px!important;font-size:clamp(10px,1.35vw,13px)!important}
+ .immersive-stage-column>.immersive-registration #immersiveTap{grid-column:auto!important}
+ .immersive-controls{height:44px!important;min-height:44px!important;flex:0 0 44px!important;justify-content:center!important;gap:4px!important;flex-wrap:nowrap!important;overflow:hidden}
+ .immersive-controls #immersivePosition{min-width:70px;margin-right:0;font-size:12px}
+ .immersive-controls #immersivePrev,.immersive-controls #immersiveNext,.immersive-controls #immersiveSound,.immersive-controls #immersiveRotateLeft,.immersive-controls #immersiveRotateRight{width:44px!important;min-width:44px!important;padding:6px!important}
+ .immersive-controls #immersivePlay{width:44px!important;height:44px!important;min-height:44px!important}
+ .immersive-controls .speeds{gap:3px}
+ .immersive-controls .speeds button{min-width:44px!important;padding:6px 4px!important}
+ .immersive-controls #immersiveCapture{width:44px!important;min-width:44px!important;padding:6px!important;font-size:0!important}
+ #tap,#raceStart,#breakout,#turn,#finish{display:none!important}
+ #immersiveThumbsToggle{display:inline-flex!important;min-height:36px!important;height:36px!important;width:max-content!important}
+ .immersive-stage-column>.immersive-thumbs{position:static!important;width:100%!important;height:86px!important;max-height:86px!important}
+}
+@media (max-width:932px) and (orientation:landscape){
+ #immersivePlayer.open{grid-template-rows:38px minmax(0,1fr)}
+ .immersive-topbar{min-height:38px;padding:2px 8px}
+ .immersive-topbar button{min-height:34px!important;padding:6px 10px!important}
+ #immersivePlayerLayout{grid-template-columns:minmax(0,1fr)!important;gap:4px!important;padding:4px 8px!important;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+ #immersiveSide{display:none!important}
+ .immersive-stage-column{display:flex!important;height:auto!important;min-height:0;gap:4px!important}
+ #immersiveStageMount{position:relative!important;flex:0 0 auto!important;width:auto!important;height:auto!important;min-height:0;margin:0 auto!important}
+ .immersive-stage-column #videoSection{position:relative!important;inset:auto!important;display:block!important;width:100%!important;height:100%!important}
+ .immersive-stage-column #videoStage{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important}
+ .immersive-stage-column #video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important}
+ #immersiveEventTimeline{height:22px!important;flex:0 0 22px!important;overflow:hidden}
+ #immersiveEventTimeline:before{top:10px!important}
+ #immersiveEventTimeline .marker{top:0!important;width:28px!important;height:22px!important;min-height:22px!important}
+ #immersiveEventTimeline .marker:before{width:7px;height:12px}
+ #immersiveEventTimeline .marker.tag:before{width:7px;height:7px}
+ .immersive-stage-column>.immersive-precision{height:22px!important;flex:0 0 22px!important}
+ .immersive-stage-column>.immersive-precision:before{top:3px!important;bottom:3px!important}
+ .immersive-stage-column>.immersive-precision input{height:22px!important}
+ .immersive-stage-column>.immersive-precision input::-webkit-slider-runnable-track{height:22px}
+ .immersive-stage-column>.immersive-precision input::-moz-range-track{height:22px}
+ .immersive-controls{height:44px!important;min-height:44px!important;flex:0 0 44px!important;justify-content:center!important;gap:4px!important;flex-wrap:nowrap!important;overflow:visible}
+ .immersive-controls button{height:44px!important;min-height:44px!important;padding:6px 7px!important}
+ .immersive-controls #immersivePosition{min-width:70px!important;margin-right:0;font-size:12px}
+ .immersive-controls #immersivePrev,.immersive-controls #immersiveNext,.immersive-controls #immersiveSound,.immersive-controls #immersiveRotateLeft,.immersive-controls #immersiveRotateRight{width:44px!important;min-width:44px!important;padding:6px!important}
+ .immersive-controls #immersivePlay{width:44px!important;height:44px!important;min-height:44px!important}
+ .immersive-controls .speeds{gap:3px}
+ .immersive-controls .speeds button{min-width:44px!important;padding:6px 4px!important}
+ .immersive-controls #immersiveCapture{width:44px!important;min-width:44px!important;padding:6px!important;font-size:0!important}
+ .immersive-controls #immersiveCapture:before{content:"📷";font-size:18px}
+ .immersive-stage-column>.immersive-registration{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;height:44px!important;min-height:44px!important;flex:0 0 44px!important;width:100%!important;margin:0!important}
+ .immersive-stage-column>.immersive-registration button{width:100%!important;height:44px!important;min-height:44px!important;padding:5px 3px!important;font-size:clamp(10px,1.35vw,13px)!important}
+ .immersive-stage-column>.immersive-registration #immersiveTap{grid-column:auto!important}
+ #tap,#raceStart,#breakout,#turn,#finish{display:none!important}
+ #immersiveThumbsToggle{display:inline-flex!important;min-height:36px!important;height:36px!important;width:max-content!important}
+ .immersive-stage-column>.immersive-thumbs{position:static!important;width:100%!important;height:86px!important;max-height:86px!important;flex:0 0 86px;overflow-x:auto!important;background:transparent!important;border:0!important;padding:4px 2px!important}
+ .immersive-stage-column>.immersive-thumbs.open{display:flex!important}
+ .immersive-thumb{flex-basis:132px!important;height:78px!important;border:1px solid #29465E!important;background:#102A43!important}
+ .immersive-thumb img{height:50px!important;background:#071827!important}
+ .immersive-thumb span{position:absolute!important;left:0!important;right:0!important;bottom:0!important;height:22px!important;line-height:16px!important;padding:3px 5px!important;font-size:11px!important;font-variant-numeric:tabular-nums;white-space:nowrap;background:rgba(16,42,67,.96)!important;color:#fff!important}
+ .immersive-thumb.selected{border:2px solid #1687CA!important;outline:2px solid #1687CA!important;outline-offset:-2px}
+}
 </style></head><body><header><div class="brand"><img src="aalborg-svoemmeklub-logo.jpg" alt="Aalborg Svømmeklub"><div><small>SWIM ANALYTICS</small><h1 id="personalHeading">SWIM ANALYTICS v0.9.13</h1><p id="trainerIdentity" class="note" hidden></p></div><button id="helpButton" type="button" aria-label="Åbn hjælp" title="Hjælp" aria-expanded="false">?</button><button id="logout" type="button">Log ud</button></div></header><main>
 <nav id="trainerProgress" aria-label="Trænerens arbejdsprocess" hidden>
   <button type="button" data-step="1" aria-current="step">1 Vælg svømmer</button>
@@ -196,12 +456,12 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
 <section class="card wide" id="accountPanel" hidden><h2 id="accountHeading">Vælg svømmer</h2><p id="accountName" class="note"></p><div id="swimmerStatusLine" hidden><strong id="activeSwimmerStatus">Ingen svømmer valgt</strong><button type="button" id="statusSwitchSwimmer">Skift svømmer</button></div><div class="row" id="swimmerChooser"><label>Hold<select id="teamFilter"><option value="">Alle hold</option></select></label><label>Svømmer<select id="person"><option value="">Vælg svømmer</option></select></label><button type="button" id="chooseSwimmer">Vælg svømmer</button><button type="button" id="switchSwimmer" hidden>Skift svømmer</button></div><div id="archiveControls"></div><div id="videoCards" class="video-card-grid" aria-live="polite"></div><label style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">Vælg gemt video<select id="archive"><option value="">Vælg video</option></select></label><div id="savedAnalysesPanel" style="margin-top:12px"><h3>Mine analyser</h3><div id="savedAnalyses" aria-live="polite"></div></div><p id="syncStatus" class="status" aria-live="polite">Vælg en svømmer for at starte.</p></section>
 <section class="card wide" id="uploadSection" hidden><h2>Upload ny video</h2><div class="row" style="align-items:flex-start"><section style="flex:1 1 260px"><h3>Vælg videofil</h3><label>Vælg video fra kamerarullen eller enhed<input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"></label></section><section style="flex:1 1 260px"><h3>Optag ny video</h3><label>Alternativ optagelse på enhed<input id="fileCamera" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" capture="environment"></label><div id="cameraUnsupported" class="note" hidden></div><video id="cameraPreview" muted playsinline hidden style="width:100%;max-height:260px;background:#091d2d;border-radius:8px"></video><div class="row"><button type="button" id="cameraStart" hidden>Start optagelse</button><button type="button" id="cameraStop" hidden>Stop optagelse</button></div></section></div><p id="selectedUploadFile" class="note" aria-live="polite">Ingen videofil valgt.</p><h3>Navngiv din video</h3><label>Videotitel (3-100 tegn)<input id="videoTitle" type="text" minlength="3" maxlength="100" placeholder="Valgfrit – systemet foreslår en titel"></label><button id="uploadVideo" type="button">Upload video</button><p id="uploadStatus" class="status" aria-live="polite"></p></section>
 <section class="card wide" id="videoChoiceSection" hidden><h2>Vælg eksisterende video</h2><div class="row" style="align-items:flex-end"><section style="flex:1 1 260px"><label id="analysisArchiveLabel">Svømmerens videoer<select id="analysisVideo"><option value="">Vælg video</option></select></label><button id="openAnalysisVideo" type="button">Åbn video til analyse</button></section></div><button id="openAnalysisArchive" type="button">Se tidligere analyser</button></section>
-<section class="card wide" id="videoSection" hidden><h2 id="videoSectionHeading">Aktuel videoanalyse</h2><p id="analysisVideoHeader" class="note"></p><button type="button" id="backToVideoChoice">Tilbage til videovalget</button><div id="videoStage" class="video-stage"><video id="video" playsinline preload="metadata" muted></video></div><div class="row" id="playbackControls" aria-label="Videoafspilning">
-<button id="playPause" type="button">▶ Afspil</button>
+<section class="card wide" id="videoSection" hidden><h2 id="videoSectionHeading">Aktuel videoanalyse</h2><div class="row"><button type="button" id="openImmersivePlayer">Stor afspiller</button></div><p id="immersiveMobileHint" class="note">Drej mobilen for stor afspiller</p><p id="analysisVideoHeader" class="note"></p><button type="button" id="backToVideoChoice">Tilbage til videovalget</button><div id="videoStage" class="video-stage"><video id="video" playsinline preload="metadata" muted></video></div><div class="row" id="playbackControls" aria-label="Videoafspilning">
+<button id="playPause" type="button" aria-label="Afspil video" title="Afspil video">▶</button>
 <label style="flex:1;min-width:150px">Position <input id="videoScrub" type="range" min="0" max="1000" step="1" value="0" style="width:100%" aria-label="Søg i video"></label>
 <span id="playbackTime" aria-live="off">0:00 / 0:00</span>
 </div><div class="row"><button id="sound" type="button" aria-pressed="false">🔇 Lyd</button><button id="rotateLeft" type="button">↶ Rotér 90° venstre</button><button id="rotateRight" type="button">↷ Rotér 90° højre</button><button id="rotateReset" type="button">Nulstil rotation</button></div><div id="rotationIntervals" hidden><h3>Rotation pr. tidsinterval</h3><div class="row"><button type="button" id="rotationStart">Sæt intervalstart</button><button type="button" id="rotationEnd">Sæt intervalslut og gem</button><button type="button" id="rotationClear">Ryd rotationsintervaller</button></div><p id="rotationDraft" class="note">Vælg rotation, sæt start og slut på tidslinjen.</p><div id="rotationList" class="note"></div></div><p class="note">Hvis kameraet vendes midt i optagelsen, kan rotation gemmes for hvert tidsinterval. Videoens orienteringsmetadata kan påvirke visningen.</p><p id="rotationInfo" class="note">Rotation: 0°. Ændrer kun visning og stilbilleder, ikke originalfilen.</p><div class="row"><button data-speed="0.25">0,25×</button><button data-speed="0.5">0,5×</button><button data-speed="1">1×</button><button id="prev">◀ Billede</button><button id="next">Billede ▶</button><button id="freeze">📸 Tag stilbillede</button></div><label id="seekField" hidden>Spring til tidspunkt (sekunder)<input id="seekSeconds" type="number" min="0" step="0.01" value="0"></label><button type="button" id="seekGo" hidden>Spring til tid</button><label id="fpsField" hidden>FPS til omtrentlig billednavigation<input id="fps" type="number" min="1" max="240" value="30"></label><p id="timeInfo" class="note" hidden></p></section>
-<section class="card" id="measureSection"><h2>Svømmedata</h2><button type="button" id="saveAndDataCompatibility" hidden>Gem og gå videre til stilbilleder</button><div id="measureAdvanced"><div class="row"><button id="startInterval">Sæt start</button><button id="endInterval">Sæt slut</button><button id="resetInterval">Nulstil interval</button></div><p id="intervalInfo" class="note">Intet interval.</p></div><button id="tap">＋ REGISTRÉR TAG</button><p id="strokeSummary" class="status">Ingen tag registreret.</p><div id="strokeList"></div><div id="advancedMeasures"><h3>Frekvens pr. cyklus</h3><canvas id="graph" width="720" height="260" role="img" aria-label="Graf over tagfrekvens gennem videoen"></canvas><div class="row"><label>Antal cyklusser<input id="cycles" type="number" min="1" max="1000" value="5"></label><label>Tid (sekunder)<input id="seconds" type="number" min="0.01" max="10000" step="0.01" value="8"></label><label>Distance (meter, valgfri)<input id="distance" type="number" min="0" max="10000" step="0.1"></label></div><p id="metrics" class="note"></p><h3>Start, breakout, vending og indslag</h3><div class="row"><button id="raceStart">Start</button><button id="breakout">Breakout</button><button id="turn">Vending</button><button id="finish">INDSLAG</button></div><label>Bassinlængde<select id="pool"><option value="25">25 m</option><option value="50">50 m</option></select></label><div id="lapInfo" class="note">Ingen løbsmarkeringer.</div><p class="note">Breakout-tid er tiden fra start til breakout. Undervandsdistance kræver særskilt måling og udledes ikke automatisk.</p></div><h3>Nulstil svømmedata</h3><div class="row"><button type="button" id="resetTags">Nulstil tagregistreringer</button><button type="button" id="resetEvents">Nulstil løbshændelser</button><button type="button" id="resetAllData">Nulstil alle svømmedata</button></div></section>
+<section class="card" id="measureSection"><h2>Svømmedata</h2><button type="button" id="saveAndDataCompatibility" hidden>Gem og gå videre til stilbilleder</button><div id="measureAdvanced"><div class="row"><button id="startInterval">Sæt start</button><button id="endInterval">Sæt slut</button><button id="resetInterval">Nulstil interval</button></div><p id="intervalInfo" class="note">Intet interval.</p></div><button id="tap">Registrér tag</button><p id="strokeSummary" class="status">Ingen tag registreret.</p><div id="strokeList"></div><div id="advancedMeasures"><h3>Frekvens pr. cyklus</h3><canvas id="graph" width="720" height="260" role="img" aria-label="Graf over tagfrekvens gennem videoen"></canvas><div class="row"><label>Antal cyklusser<input id="cycles" type="number" min="1" max="1000" value="5"></label><label>Tid (sekunder)<input id="seconds" type="number" min="0.01" max="10000" step="0.01" value="8"></label><label>Distance (meter, valgfri)<input id="distance" type="number" min="0" max="10000" step="0.1"></label></div><p id="metrics" class="note"></p><h3>Start, breakout, vending og indslag</h3><div class="row"><button id="raceStart">Start</button><button id="breakout">Breakout</button><button id="turn">Vending</button><button id="finish">INDSLAG</button></div><label>Bassinlængde<select id="pool"><option value="25">25 m</option><option value="50">50 m</option></select></label><div id="lapInfo" class="note">Ingen løbsmarkeringer.</div><p class="note">Breakout-tid er tiden fra start til breakout. Undervandsdistance kræver særskilt måling og udledes ikke automatisk.</p></div><h3>Nulstil svømmedata</h3><div class="row"><button type="button" id="resetTags">Nulstil tagregistreringer</button><button type="button" id="resetEvents">Nulstil løbshændelser</button><button type="button" id="resetAllData">Nulstil alle svømmedata</button></div></section>
 <section class="card" id="drawSection"><h2>Stilbilleder</h2><canvas id="still" width="800" height="450" aria-label="Stilbillede med tekniske markeringer"></canvas><h3>Udvalgte stilbilleder</h3><div id="frameList" aria-live="polite"></div><h3 id="drawingHeading">Tegne- og redigeringsværktøj</h3><div id="drawingTools" class="row"><button data-tool="line" class="active">Tegn streg</button><button data-tool="arrow">Pil</button><button data-tool="circle">Cirkel</button><button data-tool="angle">Vinkel</button><label>Farve<input type="color" id="color" value="#ffdc55"></label></div><div class="row"><button id="undoDraw">Fortryd markering</button><button id="clearDraw">Ryd markeringer</button><label>Zoom<input id="zoom" type="range" min="100" max="300" step="25" value="100"></label></div><p class="note">Vinkel: tryk tre punkter, hvor det andet er toppunktet. Zoom er centreret om billedets midte.</p><label>Teknisk kommentar<textarea id="comment" rows="3" maxlength="2000" placeholder="Hvad skal svømmeren arbejde med?"></textarea></label><label>Det fungerer godt<textarea id="worksWell" rows="2" maxlength="2000" placeholder="Positive observationer (frivilligt)"></textarea></label><label>Det kan forbedres<textarea id="improve" rows="2" maxlength="2000" placeholder="Konkrete forbedringsområder (frivilligt)"></textarea></label><label>Fokus til næste træning<textarea id="nextFocus" rows="2" maxlength="2000" placeholder="Ét eller flere fokuspunkter (frivilligt)"></textarea></label><button id="save">Gem til analyse</button><button type="button" id="addFrameCompatibility" hidden>Tilføj stilbillede til analyse</button><button type="button" id="saveAndCompareCompatibility" hidden>Gem og gå videre til sammenligning</button><button type="button" id="demoSaveCompatibility" hidden>Gem analyse i demo</button><p id="status" class="status" aria-live="polite"></p></section>
 <section class="card wide" id="saveStep" hidden>
   <h2>6. Afslut analyse</h2>
@@ -262,7 +522,7 @@ for(const [id,dir] of [['prev',-1],['next',1]]){
 }
 $('freeze').addEventListener('click',()=>{v.pause();stamp=Number.isFinite(v.currentTime)?v.currentTime:0;let c;if(validVideo())c=captureRotatedFrame();else{c=document.createElement('canvas');c.width=800;c.height=450;const x=c.getContext('2d');x.fillStyle='#091d2d';x.fillRect(0,0,800,450);x.fillStyle='#bed8e4';x.font='28px system-ui';x.fillText('Stilbillede '+(analyses.length+1),40,70)}base=c;marks=[];anglePts=[];const ref='draft-frame-'+(++nextFrameId)+'-'+Date.now();const frame={ref,person:$('person').value,time:stamp,videoNumber,comment:'',worksWell:'',improve:'',nextFocus:'',markCount:0,image:c.toDataURL('image/png'),marks:[],metrics:recalc(),strokes:[...strokes],events:events.map(e=>({...e})),rotationRules:rotationRules.map(r=>({...r})),manualRotation:window.asGetManualRotation?.()||0};analyses.unshift(frame);editingFrameRef=ref;['comment','worksWell','improve','nextFocus'].forEach(id=>{if($(id))$(id).value=''});draw();renderHistory();renderFrameList();$('timeInfo').textContent='Stilbillede '+analyses.length+' ved '+stamp.toFixed(2)+' s';say('Nyt stilbillede tilføjet. Videoen kan fortsætte; vælg miniatureen for at redigere.')});
 document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>{tool=b.dataset.tool;anglePts=[];draft=null;document.querySelectorAll('[data-tool]').forEach(z=>z.classList.toggle('active',z===b));draw()}));$('color').addEventListener('input',e=>color=e.target.value);$('zoom').addEventListener('input',e=>{zoom=Number(e.target.value)/100;draw()});$('undoDraw').addEventListener('click',()=>{if(anglePts.length)anglePts.pop();else marks.pop();draw()});$('clearDraw').addEventListener('click',()=>{marks=[];anglePts=[];draw()});
-function recalc(){const c=Number($('cycles').value),t=Number($('seconds').value),d=$('distance').value.trim()===''?null:Number($('distance').value);if(!Number.isInteger(c)||c<1||c>1000||!Number.isFinite(t)||t<=0||t>10000||d!==null&&(!Number.isFinite(d)||d<0||d>10000)){$('metrics').textContent='Angiv gyldige målinger.';return null}const m={cycles:c,seconds:t,distance:d,rate:c*60/t,length:d===null?null:d/c,speed:d===null?null:d/t};$('metrics').textContent='Tagfrekvens: '+fmt(m.rate)+' cyklusser/min · Taglængde: '+(m.length===null?'ikke målt':fmt(m.length)+' m/cyklus')+' · Hastighed: '+(m.speed===null?'ikke målt':fmt(m.speed)+' m/s');return m}['cycles','seconds','distance'].forEach(id=>$(id).addEventListener('input',recalc));
+function recalc(){const c=Number($('cycles').value),t=Number($('seconds').value),d=$('distance').value.trim()===''?null:Number($('distance').value);if(!Number.isInteger(c)||c<1||c>1000||!Number.isFinite(t)||t<=0||t>10000||d!==null&&(!Number.isFinite(d)||d<0||d>10000)){$('metrics').textContent='Angiv gyldige målinger.';if(window.refreshImmersiveCompact)window.refreshImmersiveCompact();return null}const m={cycles:c,seconds:t,distance:d,rate:c*60/t,length:d===null?null:d/c,speed:d===null?null:d/t};$('metrics').textContent='Tagfrekvens: '+fmt(m.rate)+' cyklusser/min · Taglængde: '+(m.length===null?'ikke målt':fmt(m.length)+' m/cyklus')+' · Hastighed: '+(m.speed===null?'ikke målt':fmt(m.speed)+' m/s');if(window.refreshImmersiveCompact)window.refreshImmersiveCompact();return m}['cycles','seconds','distance'].forEach(id=>$(id).addEventListener('input',recalc));
 function renderGraph(){const c=$('graph'),g=c.getContext('2d');g.clearRect(0,0,720,260);g.fillStyle='#092437';g.fillRect(0,0,720,260);g.fillStyle='#e9f7ff';g.font='14px system-ui';if(strokes.length<2){g.fillText('Registrér mindst to tag for at vise frekvens.',20,40);return}const pts=strokes.slice(1).map((t,i)=>({t,rate:60/(t-strokes[i])})),max=Math.max(40,...pts.map(p=>p.rate))*1.15,minT=strokes[0],maxT=strokes[strokes.length-1],y=r=>225-(r/max)*185,x=t=>55+(t-minT)/(maxT-minT)*625;g.strokeStyle='#8daebe';g.beginPath();g.moveTo(55,25);g.lineTo(55,225);g.lineTo(680,225);g.stroke();g.fillText('Cyklusser/min',60,20);g.fillText(minT.toFixed(1)+' s',45,248);g.fillText(maxT.toFixed(1)+' s',630,248);g.fillText(max.toFixed(0),12,42);g.strokeStyle='#f9d45b';g.lineWidth=3;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(x(p.t),y(p.rate)):g.moveTo(x(p.t),y(p.rate)));g.stroke();g.fillStyle='#f9d45b';pts.forEach(p=>{g.beginPath();g.arc(x(p.t),y(p.rate),5,0,2*Math.PI);g.fill()})}
 function renderStrokes(){const list=$('strokeList');list.replaceChildren();const n=strokes.length;if(n>=2){const dt=strokes[n-1]-strokes[0];$('strokeSummary').textContent=n+' registreringer · '+fmt((n-1)*60/dt)+' cyklusser/min i gennemsnit';$('cycles').value=n-1;$('seconds').value=dt.toFixed(3);recalc()}else $('strokeSummary').textContent=n?n+' registrering (mindst 2 kræves)':'Ingen tag registreret.';const ol=document.createElement('ol');ol.style.paddingLeft='23px';strokes.forEach((t,i)=>{const li=document.createElement('li'),input=document.createElement('input'),edit=document.createElement('button'),del=document.createElement('button');input.type='number';input.step='0.01';input.min='0';input.value=t.toFixed(2);input.setAttribute('aria-label','Tid for tag '+(i+1));edit.textContent='Ret';del.textContent='Slet';edit.addEventListener('click',()=>{if(input.value.trim()===''){say('Indtast et tidspunkt.');return}const x=Number(input.value);if(!Number.isFinite(x)||x<0||(i>0&&x<=strokes[i-1])||(i<n-1&&x>=strokes[i+1])){say('Tidspunkt skal ligge mellem nabotaggene.');return}strokes[i]=x;renderStrokes();renderEvents()});del.addEventListener('click',()=>{strokes.splice(i,1);renderStrokes();renderEvents()});li.append('Tag '+(i+1)+': ',input,edit,del);ol.append(li)});list.append(ol);renderGraph()}
 $('tap').addEventListener('click',()=>{if(!validVideo()){say('Indlæs en video først.');return}const t=v.currentTime;if(strokes.length&&t<=strokes[strokes.length-1]){say('Flyt fremad før næste tag.');return}strokes.push(t);renderStrokes();renderEvents()});$('clearTaps')?.addEventListener('click',()=>{if(!confirm('Nulstil alle registrerede tag?'))return;strokes=[];renderStrokes();renderEvents();say('Tagregistreringer nulstillet.')});
@@ -297,7 +557,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  const $=id=>document.getElementById(id),stage=$('videoStage');if(!stage)return;
  const vid=$('video'),btn=$('playPause'),scrub=$('videoScrub'),time=$('playbackTime');
  const fmtTime=n=>{if(!Number.isFinite(n))return '0:00';return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')};
- const sync=()=>{const duration=Number.isFinite(vid.duration)?vid.duration:0;time.textContent=fmtTime(vid.currentTime)+' / '+fmtTime(duration);if(duration>0&&!scrub.matches(':active'))scrub.value=String(Math.round(vid.currentTime/duration*1000));btn.textContent=vid.paused?'▶ Afspil':'⏸ Pause'};
+ const sync=()=>{const duration=Number.isFinite(vid.duration)?vid.duration:0;time.textContent=fmtTime(vid.currentTime)+' / '+fmtTime(duration);if(duration>0&&!scrub.matches(':active'))scrub.value=String(Math.round(vid.currentTime/duration*1000));const playing=!vid.paused;btn.textContent=playing?'⏸':'▶';btn.setAttribute('aria-label',playing?'Pause afspilning':'Afspil video');btn.title=playing?'Pause afspilning':'Afspil video'};
  btn.addEventListener('click',()=>{if(vid.paused)vid.play().catch(()=>{});else vid.pause()});
  vid.addEventListener('click',()=>{if(vid.paused)vid.play().catch(error=>{time.textContent='Afspilning kunne ikke startes: '+(error?.message||'ukendt fejl')});else vid.pause()});
  scrub.addEventListener('input',()=>{if(Number.isFinite(vid.duration)&&vid.duration>0){const next=Number(scrub.value)/1000*vid.duration;if(Number.isFinite(next))try{vid.currentTime=Math.max(0,Math.min(next,vid.duration))}catch{}}});
@@ -356,5 +616,497 @@ window.addEventListener('DOMContentLoaded',()=>{
  document.getElementById('save')?.addEventListener('click',()=>{
   setTimeout(()=>frameList?.scrollIntoView({behavior:'smooth',block:'start'}),100);
  });
+});
+</script>
+<script>
+window.addEventListener('DOMContentLoaded',()=>{
+ const $=id=>document.getElementById(id);
+ const video=$('video'), videoSection=$('videoSection'), measure=$('measureSection'), draw=$('drawSection');
+ if(!video||!videoSection||!measure||!draw)return;
+
+ const shell=document.createElement('section');
+ shell.id='immersivePlayer';
+ shell.setAttribute('aria-label','Stor immersiv videoafspiller');
+ shell.innerHTML=`
+  <div class="immersive-topbar"><strong id="immersiveTitle">SWIM ANALYTICS · Videoanalyse</strong><button type="button" id="immersiveClose">Luk</button></div>
+  <div id="immersivePlayerLayout">
+   <div class="immersive-stage-column">
+    <div id="immersiveStageMount"></div>
+    <div id="immersiveEventTimeline" class="immersive-timeline" aria-label="Tidslinje med svømmehændelser"></div>
+    <div class="immersive-precision"><input id="immersivePrecision" type="range" min="0" max="1000" step="1" value="0" aria-label="Præcis billednavigation"></div>
+    <div class="immersive-controls" aria-label="Videoafspilning">
+     <span id="immersivePosition" class="immersive-time">0:00 / 0:00</span>
+     <button type="button" id="immersivePrev" aria-label="Forrige billede">◀</button>
+     <button type="button" id="immersivePlay" class="primary" aria-label="Afspil video" title="Afspil video">▶</button>
+     <button type="button" id="immersiveNext" aria-label="Næste billede">▶</button>
+     <div class="speeds"><button type="button" data-immersive-speed="0.25">0,25×</button><button type="button" data-immersive-speed="0.5">0,5×</button><button type="button" data-immersive-speed="1" class="active">1×</button></div>
+     <button type="button" id="immersiveSound" aria-pressed="false">🔇</button>
+     <button type="button" id="immersiveRotateLeft" aria-label="Rotér mod venstre">↶</button>
+     <button type="button" id="immersiveRotateRight" aria-label="Rotér mod højre">↷</button>
+     <button type="button" id="immersiveCapture" class="blue">📷 Tag stilbillede</button>
+    </div>
+    <div id="immersiveRegistration" class="immersive-registration" aria-label="Registrér svømmehændelser">
+     <button type="button" id="immersiveTap" class="red">Registrér tag</button>
+     <button type="button" id="immersiveRaceStart">Start</button>
+     <button type="button" id="immersiveBreakout">Breakout</button>
+     <button type="button" id="immersiveTurn">Vending</button>
+     <button type="button" id="immersiveFinish">Indslag</button>
+    </div>
+    <button type="button" id="immersiveThumbsToggle" aria-expanded="true">Skjul miniatureoversigt</button>
+    <div id="immersiveThumbs" class="immersive-thumbs" aria-label="Udvalgte stilbilleder"></div>
+   </div>
+   <aside id="immersiveSide" class="immersive-side">
+    <div class="immersive-tabs" role="tablist"><button type="button" class="active" id="immersiveDataTab" role="tab" aria-selected="true">Svømmedata</button><button type="button" id="immersiveFramesTab" role="tab" aria-selected="false">Stilbilleder</button></div>
+    <div id="immersiveWorkspace" class="immersive-workspace"></div>
+   </aside>
+  </div>`;
+ document.body.append(shell);
+ const confirm=document.createElement('div');
+ confirm.className='immersive-confirm';
+ confirm.setAttribute('role','status');
+ confirm.setAttribute('aria-live','polite');
+ document.body.append(confirm);
+
+ const stageMount=$('immersiveStageMount'), side=$('immersiveSide'), workspace=$('immersiveWorkspace');
+ const registration=$('immersiveRegistration');
+ let originals=null;
+ let open=false;
+ let activeTab='data';
+ let suppressLandscapeAutoOpen=false;
+ let compact=null;
+ let detailsToggle=null;
+ let details=null;
+ let detailsOpen=false;
+ let thumbsVisible=true;
+ let selectedThumbIndex=null;
+ const isIPadLayout=()=>matchMedia('(min-width:701px) and (max-width:1366px) and (orientation:landscape) and (pointer:coarse)').matches;
+ const isMobileLayout=()=>matchMedia('(max-width:932px)').matches;
+
+ function fitDesktopStage(){
+  const stage=$('videoStage');
+  if(!stage)return;
+  if(open&&matchMedia('(max-width:932px) and (orientation:landscape)').matches){
+   const mountEl=$('immersiveStageMount');
+   const layout=$('immersivePlayerLayout');
+   const column=mountEl?.parentElement;
+   const timeline=$('immersiveEventTimeline');
+   const precision=document.querySelector('.immersive-stage-column>.immersive-precision');
+   const controls=document.querySelector('.immersive-controls');
+   if(mountEl&&layout&&column&&timeline&&precision&&controls){
+    const transform=video.style.transform||'';
+    const rotationMatch=/rotate\((\d+)deg\)/.exec(transform);
+    const rotated=rotationMatch&&Number(rotationMatch[1])%180!==0;
+    const sourceWidth=rotated?(video.videoHeight||9):(video.videoWidth||16);
+    const sourceHeight=rotated?(video.videoWidth||16):(video.videoHeight||9);
+    const layoutStyle=getComputedStyle(layout);
+    const columnStyle=getComputedStyle(column);
+    const paddingX=parseFloat(layoutStyle.paddingLeft)+parseFloat(layoutStyle.paddingRight);
+    const paddingY=parseFloat(layoutStyle.paddingTop)+parseFloat(layoutStyle.paddingBottom);
+    const gap=parseFloat(columnStyle.rowGap)||0;
+    const fixedHeight=timeline.getBoundingClientRect().height
+     +precision.getBoundingClientRect().height+controls.getBoundingClientRect().height;
+    const availableWidth=Math.max(1,layout.clientWidth-paddingX);
+    const availableHeight=Math.max(1,layout.clientHeight-paddingY-fixedHeight-gap*3);
+    const scale=Math.min(availableWidth/sourceWidth,availableHeight/sourceHeight);
+    const width=Math.max(1,Math.floor(sourceWidth*scale));
+    const height=Math.max(1,Math.floor(sourceHeight*scale));
+    mountEl.style.setProperty('width',`${width}px`,'important');
+    mountEl.style.setProperty('height',`${height}px`,'important');
+    mountEl.style.setProperty('margin','0 auto','important');
+    stage.style.setProperty('width','100%','important');
+    stage.style.setProperty('height','100%','important');
+   }
+   return;
+  }
+  if(open&&matchMedia('(min-width:1024px)').matches){
+   const mount=$('immersiveStageMount')?.getBoundingClientRect();
+   if(mount){
+    const mountEl=$('immersiveStageMount');
+    const layout=$('immersivePlayerLayout')?.getBoundingClientRect();
+    const transform=video.style.transform||'';
+    const rotationMatch=/rotate\((\d+)deg\)/.exec(transform);
+    const angle=rotationMatch?Number(rotationMatch[1])%360:0;
+    const rotated=angle===90||angle===270;
+    const sourceWidth=rotated?(video.videoHeight||9):(video.videoWidth||16);
+    const sourceHeight=rotated?(video.videoWidth||16):(video.videoHeight||9);
+    const desiredWidth=mount.width||mountEl.clientWidth;
+    const desiredHeight=sourceWidth>0?desiredWidth*(sourceHeight/sourceWidth):desiredWidth*9/16;
+    const layoutHeight=layout?.height||document.documentElement.clientHeight;
+    const iPadLayout=isIPadLayout();
+    let mountedHeight;
+    let mountedWidth;
+    if(iPadLayout){
+     const layoutElement=$('immersivePlayerLayout');
+     const layoutStyle=getComputedStyle(layoutElement);
+     const paddingY=parseFloat(layoutStyle.paddingTop)+parseFloat(layoutStyle.paddingBottom);
+     const paddingX=parseFloat(layoutStyle.paddingLeft)+parseFloat(layoutStyle.paddingRight);
+     const gap=parseFloat(layoutStyle.rowGap)||parseFloat(layoutStyle.gap)||0;
+     const primaryRows=[
+      $('immersiveEventTimeline'),
+      document.querySelector('.immersive-stage-column>.immersive-precision'),
+      document.querySelector('.immersive-controls')
+     ];
+     const reservedHeight=primaryRows.reduce((sum,element)=>{
+      if(!element)return sum;
+      const rect=element.getBoundingClientRect();
+      return sum+(rect.height>0?rect.height:0);
+     },0);
+     const availableHeight=Math.max(1,layoutElement.clientHeight-paddingY-reservedHeight-gap*5);
+     const availableWidth=Math.max(1,layoutElement.clientWidth-paddingX);
+     const scale=Math.min(availableWidth/sourceWidth,availableHeight/sourceHeight);
+     mountedWidth=Math.max(1,Math.floor(sourceWidth*scale));
+     mountedHeight=Math.max(1,Math.floor(sourceHeight*scale));
+    }else{
+     const availableHeight=Math.max(240,layoutHeight-24-34-28-52-40-32);
+     mountedHeight=Math.min(desiredHeight,availableHeight);
+     mountedWidth=Math.min(desiredWidth,mountedHeight*(sourceWidth/sourceHeight));
+    }
+    mountEl.style.height=`${Math.round(mountedHeight)}px`;
+    mountEl.style.width=`${Math.round(mountedWidth)}px`;
+    mountEl.style.margin=`0 auto`;
+    stage.style.setProperty('width','100%','important');stage.style.setProperty('height',`${Math.round(mountedHeight)}px`,'important');
+   }
+  }else{
+   stage.style.removeProperty('width');stage.style.removeProperty('height');
+   $('immersiveStageMount')?.style.removeProperty('height');
+   $('immersiveStageMount')?.style.removeProperty('width');
+   $('immersiveStageMount')?.style.removeProperty('margin');
+  }
+ }
+
+ const fmt=n=>{if(!Number.isFinite(n))return '0:00';const m=Math.floor(n/60),s=Math.floor(n%60);return m+':'+String(s).padStart(2,'0')};
+ function setTab(tab){
+  activeTab=tab;
+  $('immersiveDataTab').classList.toggle('active',tab==='data');
+  $('immersiveFramesTab').classList.toggle('active',tab==='frames');
+  $('immersiveDataTab').setAttribute('aria-selected',String(tab==='data'));
+  $('immersiveFramesTab').setAttribute('aria-selected',String(tab==='frames'));
+  measure.hidden=false;draw.hidden=false;
+  measure.dataset.active=String(tab==='data');
+  draw.dataset.active=String(tab==='frames');
+  const desktop=matchMedia('(min-width:1024px)').matches;
+  if(desktop&&compact&&detailsToggle&&details){
+   compact.hidden=tab==='frames';
+   detailsToggle.hidden=tab==='frames';
+   details.hidden=tab==='frames'||!detailsOpen;
+   measure.dataset.active=String(tab==='data'&&!details.hidden);
+  }
+  const iPad=isIPadLayout();
+  if(!iPad)side.classList.toggle('open',true);
+  if(tab==='frames')renderThumbs();
+ }
+ function renderTimeline(){
+  const timeline=$('immersiveEventTimeline');
+  const duration=Number.isFinite(video.duration)?video.duration:0;
+  timeline.querySelectorAll('.marker').forEach(node=>node.remove());
+  const head=timeline.querySelector('.playhead')||document.createElement('div');
+  head.className='playhead';
+  timeline.append(head);
+  if(!duration)return;
+  const analysis=window.asLatestAnalysis?.();
+  const strokes=analysis?.strokes||[];
+  const events=analysis?.events||[];
+  strokes.forEach((time,index)=>{
+   const marker=document.createElement('button');
+   marker.type='button';marker.className='marker tag';marker.title=`Tag ${index+1} · ${Number(time).toFixed(2)} s`;
+   marker.dataset.label='Tag';
+   marker.style.left=((Number(time)/duration)*100)+'%';
+   marker.addEventListener('click',()=>seek(Number(time)));
+   timeline.append(marker);
+  });
+  events.forEach(event=>{
+   const labels={start:'Start',breakout:'Breakout',turn:'Vending',finish:'Indslag'};
+   const marker=document.createElement('button');
+   marker.type='button';marker.className='marker '+event.type;marker.title=`${labels[event.type]||event.type} · ${Number(event.t).toFixed(2)} s`;
+   marker.dataset.label=labels[event.type]||event.type;
+   marker.style.left=((Number(event.t)/duration)*100)+'%';
+   marker.addEventListener('click',()=>seek(Number(event.t)));
+   timeline.append(marker);
+  });
+ }
+ function syncPosition(){
+  if(!open)return;
+  fitDesktopStage();
+  const duration=Number.isFinite(video.duration)?video.duration:0;
+  const current=Number.isFinite(video.currentTime)?video.currentTime:0;
+  const precision=$('immersivePrecision');
+  if(duration>0&&!precision.matches(':active'))precision.value=String(Math.round(current/duration*1000));
+  const head=$('immersiveEventTimeline')?.querySelector('.playhead');
+  if(head)head.style.left=(duration?Math.min(100,current/duration*100):0)+'%';
+  const immersivePlaying=!video.paused;
+  $('immersivePlay').textContent=immersivePlaying?'⏸':'▶';
+  $('immersivePlay').setAttribute('aria-label',immersivePlaying?'Pause afspilning':'Afspil video');
+  $('immersivePlay').title=immersivePlaying?'Pause afspilning':'Afspil video';
+  $('immersivePlay').dataset.playing=String(!video.paused);
+  const position=$('immersivePosition');
+  if(position)position.textContent=`${fmt(current)} / ${fmt(duration)}`;
+ }
+ function seek(time){
+  if(!Number.isFinite(video.duration))return;
+  video.pause();
+  video.currentTime=Math.max(0,Math.min(video.duration,Number(time)));
+ }
+ function formatFrameTime(seconds){
+  const totalSeconds=Math.max(0,Number(seconds)||0);
+  const minutes=Math.floor(totalSeconds/60);
+  const whole=Math.floor(totalSeconds%60);
+  const milliseconds=Math.floor((totalSeconds-Math.floor(totalSeconds))*1000);
+  return `${String(minutes).padStart(2,'0')}:${String(whole).padStart(2,'0')}.${String(milliseconds).padStart(3,'0')}`;
+ }
+ function renderThumbs(){
+  const host=$('immersiveThumbs');
+  host.replaceChildren();
+  const frames=window.asLatestAnalysis?.()?.frames||[];
+  const toggle=$('immersiveThumbsToggle');
+  if(toggle){
+   toggle.textContent=`Stilbilleder (${frames.length})`;
+   toggle.setAttribute('aria-expanded',String(thumbsVisible));
+  }
+  if(selectedThumbIndex!==null&&selectedThumbIndex>=frames.length)selectedThumbIndex=null;
+  frames.forEach((frame,index)=>{
+   const thumb=document.createElement('button');
+   const selected=selectedThumbIndex===null?(index===frames.length-1):(index===selectedThumbIndex);
+   thumb.type='button';thumb.className='immersive-thumb'+(index===frames.length-1?' latest':'')+(selected?' selected':'');
+   const img=document.createElement('img');img.src=frame.image||'';img.alt=`Stilbillede ved ${formatFrameTime(frame.time)} `;
+   const label=document.createElement('span');label.textContent=formatFrameTime(frame.time);
+   thumb.append(img,label);
+   thumb.addEventListener('click',()=>{
+    selectedThumbIndex=index;
+    host.querySelectorAll('.immersive-thumb').forEach(card=>card.classList.remove('selected'));
+    thumb.classList.add('selected');
+    seek(Number(frame.time||0));
+    setTab('frames');
+    const cards=$('frameList')?.querySelectorAll('article');
+    const card=cards?.[index];
+    card?.querySelector('button')?.click();
+   });
+   host.append(thumb);
+  });
+  const count=frames.length;
+  if(!count&&isIPadLayout()){
+   const empty=document.createElement('span');
+   empty.className='immersive-thumb-empty';
+   empty.textContent='Ingen stilbilleder tilføjet endnu.';
+   host.append(empty);
+  }
+  host.classList.toggle('open',(isMobileLayout()||isIPadLayout())?thumbsVisible:count>0&&(activeTab==='frames'||host.dataset.force==='true'));
+ }
+
+  function refreshImmersiveCompact(){
+   if(!compact)return;
+   const latest=window.asLatestAnalysis?.();
+   const strokes=Array.isArray(latest?.strokes)?latest.strokes:[];
+   const events=Array.isArray(latest?.events)?latest.events:[];
+   const metrics=latest?.metrics;
+   compact.replaceChildren();
+   if(strokes.length>=2&&metrics?.rate!=null){
+    const item=document.createElement('div');
+    item.innerHTML='<strong>Tagfrekvens</strong>';
+    const value=document.createElement('span');
+    value.textContent=metrics.rate.toFixed(1)+' cyklusser/min';
+    item.append(value);compact.append(item);
+   }
+   if(strokes.length>=2&&metrics?.length!=null){
+    const item=document.createElement('div');
+    item.innerHTML='<strong>Taglængde</strong>';
+    const value=document.createElement('span');
+    value.textContent=metrics.length.toFixed(2)+' m/cyklus';
+    item.append(value);compact.append(item);
+   }
+   if(strokes.length>=2&&metrics?.speed!=null){
+    const item=document.createElement('div');
+    item.innerHTML='<strong>Hastighed</strong>';
+    const value=document.createElement('span');
+    value.textContent=metrics.speed.toFixed(2)+' m/s';
+    item.append(value);compact.append(item);
+   }
+   if(events.length){
+    const item=document.createElement('div');
+    const label=document.createElement('strong');
+    label.textContent='Registrerede løbshændelser';
+    const values=document.createElement('div');
+    values.className='immersive-events';
+    const names={start:'Start',breakout:'Breakout',turn:'Vending',finish:'Indslag'};
+    events.forEach(event=>{
+     const value=document.createElement('span');
+     value.className='immersive-event';
+     value.textContent=(names[event.type]||event.type)+' · '+Number(event.t).toFixed(2)+' s';
+     values.append(value);
+    });
+    item.append(label,values);compact.append(item);
+   }
+   if(!compact.children.length){
+    const empty=document.createElement('span');
+    empty.textContent='Ingen beregnede målinger endnu.';
+    compact.append(empty);
+   }
+  }
+  window.refreshImmersiveCompact=refreshImmersiveCompact;
+
+  function ensureDesktopDataPanel(){
+   if(compact){
+    side.insertBefore(registration,workspace);
+    return;
+   }
+   compact=document.createElement('div');
+   compact.id='immersiveDataCompact';
+   compact.className='immersive-data-compact';
+   detailsToggle=document.createElement('button');
+   detailsToggle.type='button';
+   detailsToggle.id='immersiveDetailsToggle';
+   detailsToggle.className='immersive-details-toggle';
+   detailsToggle.textContent='Vis detaljerede målinger';
+   details=document.createElement('div');
+   details.id='immersiveDetails';
+   details.className='immersive-details';
+   details.hidden=true;
+   detailsOpen=false;
+   detailsToggle.setAttribute('aria-expanded','false');
+   detailsToggle.addEventListener('click',()=>{
+    detailsOpen=!detailsOpen;
+    details.hidden=!detailsOpen;
+    detailsToggle.textContent=detailsOpen?'Skjul detaljerede målinger':'Vis detaljerede målinger';
+    detailsToggle.setAttribute('aria-expanded',String(detailsOpen));
+    setTab(activeTab);
+    refreshImmersiveCompact();
+   });
+   side.insertBefore(registration,workspace);
+   workspace.replaceChildren(compact,detailsToggle,details,draw);
+   details.append(measure);
+   refreshImmersiveCompact();
+  }
+
+  function restoreMobileDataPanel(){
+   if(!compact)return;
+   compact?.remove();
+   detailsToggle?.remove();
+   details?.remove();
+   compact=null;detailsToggle=null;details=null;detailsOpen=false;
+   workspace.append(measure,draw);
+   const thumbs=$('immersiveThumbs');
+   if(thumbs)document.querySelector('.immersive-stage-column')?.insertBefore(registration,thumbs);
+   else document.querySelector('.immersive-stage-column')?.append(registration);
+  }
+
+ function openPlayer(){
+  if(open)return;
+  const coarse=matchMedia('(pointer: coarse)').matches;
+  if(matchMedia('(orientation: landscape)').matches&&coarse)suppressLandscapeAutoOpen=true;
+  originals=new Map([[videoSection,{parent:videoSection.parentNode,next:videoSection.nextSibling,hidden:videoSection.hidden}],
+                     [measure,{parent:measure.parentNode,next:measure.nextSibling,hidden:measure.hidden}],
+                     [draw,{parent:draw.parentNode,next:draw.nextSibling,hidden:draw.hidden}],
+                     [registration,{parent:registration.parentNode,next:registration.nextSibling,hidden:registration.hidden}],
+                     [side,{parent:side.parentNode,next:side.nextSibling,hidden:side.hidden}]]);
+  open=true;
+  stageMount.append(videoSection);
+  if(matchMedia('(min-width:1024px)').matches&&!isIPadLayout()){
+   ensureDesktopDataPanel();
+  }else{
+   workspace.append(measure,draw);
+  }
+  shell.classList.add('open');
+  document.body.classList.add('sa-immersive-open');
+  thumbsVisible=isIPadLayout()&&!isMobileLayout();
+  $('immersiveThumbsToggle').setAttribute('aria-expanded',String(thumbsVisible));
+  const initialFrameCount=(window.asLatestAnalysis?.()?.frames||[]).length;
+  $('immersiveThumbsToggle').textContent=`Stilbilleder (${initialFrameCount})`;
+  const title=$('analysisVideoHeader')?.textContent.trim();
+  $('immersiveTitle').textContent='SWIM ANALYTICS · '+(title||'Videoanalyse');
+  setTab(activeTab);
+  $('immersiveThumbs').dataset.force='false';
+  $('immersiveThumbs').classList.remove('open');
+  requestAnimationFrame(()=>{fitDesktopStage();renderTimeline();syncPosition();renderThumbs();});
+  if(coarse&&matchMedia('(orientation: landscape)').matches&&shell.requestFullscreen){
+   try{const result=shell.requestFullscreen({navigationUI:'hide'});result?.catch?.(()=>{});}catch{}
+  }
+ }
+ function closePlayer(){
+  if(!open)return;
+  open=false;
+  if(matchMedia('(pointer: coarse)').matches&&matchMedia('(orientation: landscape)').matches)suppressLandscapeAutoOpen=true;
+  shell.classList.remove('open');
+  document.body.classList.remove('sa-immersive-open');
+  compact?.remove();
+  detailsToggle?.remove();
+  details?.remove();
+  compact=null;detailsToggle=null;details=null;detailsOpen=false;
+  for(const [element,original] of (originals||new Map())){
+   if(original.next&&original.next.parentNode===original.parent)original.parent.insertBefore(element,original.next);
+   else original.parent.append(element);
+   element.hidden=original.hidden;
+  }
+  originals=null;
+  measure.removeAttribute('data-active');draw.removeAttribute('data-active');
+  if(document.fullscreenElement===shell)document.exitFullscreen?.().catch?.(()=>{});
+ }
+
+ $('openImmersivePlayer').addEventListener('click',openPlayer);
+ $('immersiveClose').addEventListener('click',closePlayer);
+ $('immersiveThumbsToggle').addEventListener('click',()=>{
+  const layout=$('immersivePlayerLayout');
+  thumbsVisible=!thumbsVisible;
+  $('immersiveThumbsToggle').setAttribute('aria-expanded',String(thumbsVisible));
+  renderThumbs();
+  if(layout){
+   layout.scrollTop=0;
+  }
+  requestAnimationFrame(()=>{if(layout&&layout.scrollTop!==0)layout.scrollTop=0;});
+ });
+ $('immersiveDataTab').addEventListener('click',()=>setTab('data'));
+ $('immersiveFramesTab').addEventListener('click',()=>setTab('frames'));
+ $('immersivePlay').addEventListener('click',()=> $('playPause')?.click());
+ $('immersivePrev').addEventListener('click',()=> $('prev')?.click());
+ $('immersiveNext').addEventListener('click',()=> $('next')?.click());
+ $('immersiveSound').addEventListener('click',()=> $('sound')?.click());
+ $('immersiveRotateLeft').addEventListener('click',()=> $('rotateLeft')?.click());
+ $('immersiveRotateRight').addEventListener('click',()=> $('rotateRight')?.click());
+ $('immersiveTap').addEventListener('click',()=> $('tap')?.click());
+ $('immersiveRaceStart').addEventListener('click',()=> $('raceStart')?.click());
+ $('immersiveBreakout').addEventListener('click',()=> $('breakout')?.click());
+ $('immersiveTurn').addEventListener('click',()=> $('turn')?.click());
+ $('immersiveFinish').addEventListener('click',()=> $('finish')?.click());
+ $('immersiveCapture').addEventListener('click',()=>{
+  $('freeze')?.click();
+  confirm.textContent='Stilbillede gemt i analysen';
+  confirm.classList.add('show');
+  setTimeout(()=>confirm.classList.remove('show'),1800);
+  renderTimeline();renderThumbs();
+ });
+ document.querySelectorAll('[data-immersive-speed]').forEach(button=>{
+  button.addEventListener('click',()=>{
+   const source=document.querySelector(`[data-speed="${button.dataset.immersiveSpeed}"]`);
+   source?.click();
+   document.querySelectorAll('[data-immersive-speed]').forEach(item=>item.classList.toggle('active',item===button));
+  });
+ });
+ $('immersivePrecision').addEventListener('input',event=>{
+  if(!Number.isFinite(video.duration))return;
+  seek(Number(video.duration)*Number(event.target.value)/1000);
+ });
+ video.addEventListener('timeupdate',syncPosition);
+ video.addEventListener('loadedmetadata',()=>{renderTimeline();syncPosition();});
+ video.addEventListener('seeked',()=>{syncPosition();renderTimeline();});
+ const immersiveSourceObserver=new MutationObserver(()=>{if(open){renderTimeline();renderThumbs();refreshImmersiveCompact();}});
+ for(const sourceId of ['frameList','strokeList','lapInfo']){
+  const source=$(sourceId);
+  if(source)immersiveSourceObserver.observe(source,{subtree:true,childList:true,attributes:false});
+ }
+
+ const updateResponsive=()=>{
+  const portrait=matchMedia('(orientation: portrait)').matches;
+  const coarse=matchMedia('(pointer: coarse)').matches;
+  if(open&&matchMedia('(min-width:1024px)').matches&&!isIPadLayout())ensureDesktopDataPanel();
+  else if(open&&compact)restoreMobileDataPanel();
+  fitDesktopStage();
+  $('openImmersivePlayer').classList.toggle('show',true);
+  $('immersiveMobileHint').classList.toggle('show',portrait&&coarse);
+  if(portrait&&coarse)suppressLandscapeAutoOpen=false;
+  if(!portrait&&coarse&&!open&&!videoSection.hidden&&!suppressLandscapeAutoOpen){
+   setTimeout(openPlayer,400);
+  }
+ };
+ addEventListener('resize',updateResponsive);
+ addEventListener('orientationchange',()=>setTimeout(updateResponsive,150));
+ updateResponsive();
 });
 </script></body></html>

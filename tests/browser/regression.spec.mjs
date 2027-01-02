@@ -39,3 +39,27 @@ test('trainer start screen contains the Coach and disabled AI studio choices', a
   expect(html).toMatch(/id="aiStudioButton"[^>]*disabled[^>]*aria-disabled="true"/);
   expect(html).not.toMatch(/id="aiStudioButton"[^>]*onclick=/);
 });
+
+test('immersive player markup preserves the shared player and responsive controls', async () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  expect(html).toContain("shell.id='immersivePlayer'");
+  expect(html).toContain('id="immersiveRegistration"');
+  expect(html).toContain("compact.id='immersiveDataCompact'");
+  expect(html).toContain("detailsToggle.id='immersiveDetailsToggle'");
+  expect(html).toContain('Vis detaljerede målinger');
+  expect(html).toContain('Skjul detaljerede målinger');
+  expect(html).toContain('>Registrér tag</button>');
+  expect(html).not.toContain('＋ Registrér tag');
+  expect(html).not.toContain('＋ REGISTRÉR TAG');
+  expect(html).toContain('id="immersiveEventTimeline"');
+  expect(html).toContain('id="immersivePrecision"');
+  expect(html).toContain('id="immersiveCapture"');
+  expect(html).toContain('id="immersiveDataTab"');
+  expect(html).toContain('id="immersiveFramesTab"');
+  expect(html).toContain('id="immersiveThumbs"');
+  expect(html).toContain('clamp(260px,25%,360px)');
+  expect(html).toContain('gap:14px');
+  expect(html).toContain('border-radius:50%');
+  expect(html).toContain('Drej mobilen for stor afspiller');
+  expect(html).toContain('orientation:landscape');
+});
