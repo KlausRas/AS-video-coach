@@ -104,6 +104,36 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await expect(page.locator('#measureSection')).toBeVisible();
   await expect(page.locator('#drawSection')).toBeHidden();
   await expect(page.locator('#freeze')).toBeHidden();
+  const mobileQaMetrics = {portrait: [], landscape: []};
+  for (const viewport of [
+    {width: 375, height: 812, name: 'pr42-mobile-portrait-375x812.png'},
+    {width: 390, height: 844, name: 'pr42-mobile-portrait-390x844.png'},
+    {width: 430, height: 932, name: 'pr42-mobile-portrait-430x932.png'}
+  ]) {
+    await page.setViewportSize({width: viewport.width, height: viewport.height});
+    await page.waitForTimeout(100);
+    await expect(page.locator('#videoSection')).toBeVisible();
+    const portraitMetrics = await page.evaluate(() => {
+      const video = document.querySelector('#video');
+      const rect = video.getBoundingClientRect();
+      return {
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        videoWidth: Math.round(rect.width),
+        videoHeight: Math.round(rect.height),
+        registrationButtons: Array.from(document.querySelectorAll('#tap')).filter(node => {
+          const r = node.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        }).length,
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth
+      };
+    });
+    expect(portraitMetrics.horizontalOverflow).toBeFalsy();
+    expect(portraitMetrics.videoWidth).toBeGreaterThan(0);
+    expect(portraitMetrics.videoHeight).toBeGreaterThan(0);
+    mobileQaMetrics.portrait.push(portraitMetrics);
+    await capture(page, testInfo, viewport.name);
+  }
   await page.setViewportSize({width: 1440, height: 900});
   await page.locator('#openImmersivePlayer').click();
   await expect(page.locator('#immersivePlayer')).toBeVisible();
@@ -189,16 +219,68 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await page.setViewportSize({width: 1180, height: 820});
   await capture(page, testInfo, 'pr42-ipad-landscape.png');
   await page.setViewportSize({width: 390, height: 844});
-  await capture(page, testInfo, 'pr42-mobile-portrait.png');
+  await capture(page, testInfo, 'pr42-mobile-portrait-immersive.png');
+  for (const viewport of [
+    {width: 812, height: 375, name: 'pr42-mobile-landscape-812x375.png'},
+    {width: 844, height: 390, name: 'pr42-mobile-landscape-844x390.png'},
+    {width: 932, height: 430, name: 'pr42-mobile-landscape-932x430.png'}
+  ]) {
+    await page.setViewportSize({width: viewport.width, height: viewport.height});
+    await page.waitForTimeout(150);
+    await expect(page.locator('#immersivePlayer')).toBeVisible();
+    await expect(page.locator('#immersiveRegistration')).toBeVisible();
+    await expect(page.locator('#immersiveRegistration button')).toHaveCount(5);
+    await expect(page.locator('#immersiveRegistration #immersiveTap')).toHaveText('Registrér tag');
+    await expect(page.locator('#immersiveTap')).toHaveCSS('background-color', 'rgb(200, 16, 46)');
+    const landscapeMetrics = await page.evaluate(() => {
+      const videoStage = document.querySelector('#videoStage').getBoundingClientRect();
+      const registration = Array.from(document.querySelectorAll('.immersive-registration button'))
+        .filter(node => {
+          const rect = node.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        });
+      const primaryControls = Array.from(document.querySelectorAll('.immersive-controls button'))
+        .filter(node => {
+          const rect = node.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        });
+      return {
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        videoWidth: Math.round(videoStage.width),
+        videoHeight: Math.round(videoStage.height),
+        visibleRegistrationButtons: registration.length,
+        visiblePrimaryControls: primaryControls.length,
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        thumbsHidden: document.querySelector('#immersiveThumbs').classList.contains('open') === false
+      };
+    });
+    expect(landscapeMetrics.visibleRegistrationButtons).toBe(5);
+    expect(landscapeMetrics.horizontalOverflow).toBeFalsy();
+    expect(landscapeMetrics.videoWidth).toBeGreaterThan(0);
+    mobileQaMetrics.landscape.push(landscapeMetrics);
+    await capture(page, testInfo, viewport.name);
+  }
+  fs.mkdirSync('test-results/pr42', {recursive: true});
+  fs.writeFileSync('test-results/pr42/mobile-qa-metrics.json', JSON.stringify(mobileQaMetrics, null, 2));
+  for (let index = 0; index < 3; index++) {
+    await page.locator('#freeze').evaluate(button => button.click());
+  }
+  await expect(page.locator('#frameList article')).toHaveCount(3);
   await page.setViewportSize({width: 844, height: 390});
-  await capture(page, testInfo, 'pr42-mobile-landscape.png');
-  await page.locator('#immersiveFramesTab').click();
-  await page.locator('#freeze').evaluate(button => button.click());
-  await expect(page.locator('#frameList article')).toHaveCount(1);
-  await capture(page, testInfo, 'pr42-still-thumbnails.png');
+  await page.waitForTimeout(150);
+  await page.locator('#immersiveThumbsToggle').click();
+  await expect(page.locator('#immersiveThumbsToggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#immersiveThumbsToggle')).toContainText('Stilbilleder (3)');
+  await expect(page.locator('#immersiveThumbs')).toHaveClass(/open/);
+  await capture(page, testInfo, 'pr42-mobile-landscape-844x390-thumbnails-open-3.png');
+  await page.locator('#immersiveThumbsToggle').click();
+  await expect(page.locator('#immersiveThumbsToggle')).toHaveAttribute('aria-expanded', 'false');
+  await capture(page, testInfo, 'pr42-mobile-landscape-844x390-thumbnails-hidden.png');
   await page.locator('#immersiveClose').click();
   await expect(page.locator('#playPause')).toHaveCSS('background-color', 'rgb(0, 80, 136)');
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.setViewportSize({width: 1440, height: 900});
   await page.locator('#playPause').click();
   await expect(page.locator('#video')).toBeVisible();
   await page.locator('#videoScrub').evaluate((element) => {
@@ -227,7 +309,7 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
     await new Promise(resolve => video.addEventListener('seeked', resolve, {once: true}));
   });
   await page.locator('#freeze').click();
-  await expect(page.locator('#frameList article')).toHaveCount(3);
+  await expect(page.locator('#frameList article')).toHaveCount(5);
   await capture(page, testInfo, 'trainer-still-images.png');
   await page.locator('#comment').fill('QA individuel kommentar');
   await page.locator('#save').click();
@@ -236,8 +318,8 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await page.locator('#trainerFloatingNavNext').click();
   await expect(page.locator('#trainerProgress [data-step="5"]')).toHaveAttribute('aria-current', 'step');
   await expect(page.locator('#legacyAnalysisCompare')).toBeHidden();
-  await expect(page.locator('#compareBefore option')).toHaveCount(4);
-  await expect(page.locator('#compareAfter option')).toHaveCount(4);
+  await expect(page.locator('#compareBefore option')).toHaveCount(6);
+  await expect(page.locator('#compareAfter option')).toHaveCount(6);
   await page.locator('#compareBefore').selectOption('current:0');
   await page.locator('#compareAfter').selectOption('current:1');
   await expect(page.locator('#compareResult .compare-images')).toBeVisible();

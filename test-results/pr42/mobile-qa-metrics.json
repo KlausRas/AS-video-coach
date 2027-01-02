@@ -1,0 +1,60 @@
+{
+  "portrait": [
+    {
+      "viewportWidth": 375,
+      "viewportHeight": 812,
+      "videoWidth": 329,
+      "videoHeight": 185,
+      "registrationButtons": 1,
+      "horizontalOverflow": false
+    },
+    {
+      "viewportWidth": 390,
+      "viewportHeight": 844,
+      "videoWidth": 344,
+      "videoHeight": 194,
+      "registrationButtons": 1,
+      "horizontalOverflow": false
+    },
+    {
+      "viewportWidth": 430,
+      "viewportHeight": 932,
+      "videoWidth": 384,
+      "videoHeight": 216,
+      "registrationButtons": 1,
+      "horizontalOverflow": false
+    }
+  ],
+  "landscape": [
+    {
+      "viewportWidth": 812,
+      "viewportHeight": 375,
+      "videoWidth": 796,
+      "videoHeight": 137,
+      "visibleRegistrationButtons": 5,
+      "visiblePrimaryControls": 10,
+      "horizontalOverflow": false,
+      "thumbsHidden": true
+    },
+    {
+      "viewportWidth": 844,
+      "viewportHeight": 390,
+      "videoWidth": 828,
+      "videoHeight": 152,
+      "visibleRegistrationButtons": 5,
+      "visiblePrimaryControls": 10,
+      "horizontalOverflow": false,
+      "thumbsHidden": true
+    },
+    {
+      "viewportWidth": 932,
+      "viewportHeight": 430,
+      "videoWidth": 916,
+      "videoHeight": 190,
+      "visibleRegistrationButtons": 5,
+      "visiblePrimaryControls": 10,
+      "horizontalOverflow": false,
+      "thumbsHidden": true
+    }
+  ]
+}
