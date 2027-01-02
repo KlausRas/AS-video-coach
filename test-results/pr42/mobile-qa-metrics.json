@@ -53,13 +53,17 @@
     {
       "viewportWidth": 812,
       "viewportHeight": 375,
-      "availableWidth": 812,
+      "availableWidth": 796,
       "availableHeight": 329,
       "videoWidth": 407,
       "videoHeight": 229,
       "videoAspectRatio": 1.778,
       "stageWidth": 407,
       "stageHeight": 229,
+      "maxWidth": "100%",
+      "maxHeight": "none",
+      "objectFit": "contain",
+      "cropVisible": true,
       "registrationButtons": 5,
       "registrationInViewport": 0,
       "visibleControls": 10,
@@ -67,7 +71,20 @@
       "overlappingElements": [],
       "registrationScrollable": true,
       "thumbsHidden": true,
-      "registrationInViewportAfterScroll": 5
+      "registrationInViewportAfterScroll": 5,
+      "thumbnailsOpen": true,
+      "stageBeforeThumbnailOpen": {
+        "width": 407,
+        "height": 229,
+        "x": 203,
+        "y": 42
+      },
+      "stageAfterThumbnailOpen": {
+        "width": 407,
+        "height": 229,
+        "x": 203,
+        "y": 42
+      }
     },
     {
       "viewportWidth": 844,
@@ -79,6 +96,10 @@
       "videoAspectRatio": 1.778,
       "stageWidth": 433,
       "stageHeight": 244,
+      "maxWidth": "100%",
+      "maxHeight": "none",
+      "objectFit": "contain",
+      "cropVisible": true,
       "registrationButtons": 5,
       "registrationInViewport": 0,
       "visibleControls": 10,
@@ -86,7 +107,20 @@
       "overlappingElements": [],
       "registrationScrollable": true,
       "thumbsHidden": true,
-      "registrationInViewportAfterScroll": 5
+      "registrationInViewportAfterScroll": 5,
+      "thumbnailsOpen": true,
+      "stageBeforeThumbnailOpen": {
+        "width": 433,
+        "height": 244,
+        "x": 206,
+        "y": 42
+      },
+      "stageAfterThumbnailOpen": {
+        "width": 433,
+        "height": 244,
+        "x": 206,
+        "y": 42
+      }
     },
     {
       "viewportWidth": 932,
@@ -98,6 +132,10 @@
       "videoAspectRatio": 1.778,
       "stageWidth": 504,
       "stageHeight": 284,
+      "maxWidth": "100%",
+      "maxHeight": "none",
+      "objectFit": "contain",
+      "cropVisible": true,
       "registrationButtons": 5,
       "registrationInViewport": 0,
       "visibleControls": 10,
@@ -105,7 +143,20 @@
       "overlappingElements": [],
       "registrationScrollable": true,
       "thumbsHidden": true,
-      "registrationInViewportAfterScroll": 5
+      "registrationInViewportAfterScroll": 5,
+      "thumbnailsOpen": true,
+      "stageBeforeThumbnailOpen": {
+        "width": 504,
+        "height": 284,
+        "x": 214,
+        "y": 42
+      },
+      "stageAfterThumbnailOpen": {
+        "width": 504,
+        "height": 284,
+        "x": 214,
+        "y": 42
+      }
     }
   ]
 }

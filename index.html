@@ -417,8 +417,8 @@ body .swimmer-navigation button[aria-selected="true"]{background:var(--as-blue)!
  .immersive-stage-column>.immersive-thumbs{position:static!important;width:100%!important;height:86px!important;max-height:86px!important;flex:0 0 86px;overflow-x:auto!important;background:transparent!important;border:0!important;padding:4px 2px!important}
  .immersive-stage-column>.immersive-thumbs.open{display:flex!important}
  .immersive-thumb{flex-basis:132px!important;height:78px!important;border:1px solid #29465E!important;background:#102A43!important}
- .immersive-thumb img{height:54px!important;background:#071827!important}
- .immersive-thumb span{background:#102A43!important}
+ .immersive-thumb img{height:50px!important;background:#071827!important}
+ .immersive-thumb span{position:absolute!important;left:0!important;right:0!important;bottom:0!important;height:22px!important;line-height:16px!important;padding:3px 5px!important;font-size:11px!important;font-variant-numeric:tabular-nums;white-space:nowrap;background:rgba(16,42,67,.96)!important;color:#fff!important}
  .immersive-thumb.selected{border:2px solid #1687CA!important;outline:2px solid #1687CA!important;outline-offset:-2px}
 }
 </style></head><body><header><div class="brand"><img src="aalborg-svoemmeklub-logo.jpg" alt="Aalborg Svømmeklub"><div><small>SWIM ANALYTICS</small><h1 id="personalHeading">SWIM ANALYTICS v0.9.13</h1><p id="trainerIdentity" class="note" hidden></p></div><button id="helpButton" type="button" aria-label="Åbn hjælp" title="Hjælp" aria-expanded="false">?</button><button id="logout" type="button">Log ud</button></div></header><main>
@@ -823,6 +823,13 @@ window.addEventListener('DOMContentLoaded',()=>{
   video.pause();
   video.currentTime=Math.max(0,Math.min(video.duration,Number(time)));
  }
+ function formatFrameTime(seconds){
+  const totalSeconds=Math.max(0,Number(seconds)||0);
+  const minutes=Math.floor(totalSeconds/60);
+  const whole=Math.floor(totalSeconds%60);
+  const milliseconds=Math.floor((totalSeconds-Math.floor(totalSeconds))*1000);
+  return `${String(minutes).padStart(2,'0')}:${String(whole).padStart(2,'0')}.${String(milliseconds).padStart(3,'0')}`;
+ }
  function renderThumbs(){
   const host=$('immersiveThumbs');
   host.replaceChildren();
@@ -837,8 +844,8 @@ window.addEventListener('DOMContentLoaded',()=>{
    const thumb=document.createElement('button');
    const selected=selectedThumbIndex===null?(index===frames.length-1):(index===selectedThumbIndex);
    thumb.type='button';thumb.className='immersive-thumb'+(index===frames.length-1?' latest':'')+(selected?' selected':'');
-   const img=document.createElement('img');img.src=frame.image||'';img.alt=`Stilbillede ved ${Number(frame.time||0).toFixed(2)} s`;
-   const label=document.createElement('span');label.textContent=`${Number(frame.time||0).toFixed(2)} s`;
+   const img=document.createElement('img');img.src=frame.image||'';img.alt=`Stilbillede ved ${formatFrameTime(frame.time)} `;
+   const label=document.createElement('span');label.textContent=formatFrameTime(frame.time);
    thumb.append(img,label);
    thumb.addEventListener('click',()=>{
     selectedThumbIndex=index;
@@ -1013,9 +1020,14 @@ window.addEventListener('DOMContentLoaded',()=>{
  $('openImmersivePlayer').addEventListener('click',openPlayer);
  $('immersiveClose').addEventListener('click',closePlayer);
  $('immersiveThumbsToggle').addEventListener('click',()=>{
+  const layout=$('immersivePlayerLayout');
   thumbsVisible=!thumbsVisible;
   $('immersiveThumbsToggle').setAttribute('aria-expanded',String(thumbsVisible));
   renderThumbs();
+  if(layout){
+   layout.scrollTop=0;
+  }
+  requestAnimationFrame(()=>{if(layout&&layout.scrollTop!==0)layout.scrollTop=0;});
  });
  $('immersiveDataTab').addEventListener('click',()=>setTab('data'));
  $('immersiveFramesTab').addEventListener('click',()=>setTab('frames'));

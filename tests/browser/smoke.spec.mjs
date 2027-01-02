@@ -259,7 +259,8 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
     const landscapeMetrics = await page.evaluate(() => {
       const layout = document.querySelector('#immersivePlayerLayout');
       const stageMount = document.querySelector('#immersiveStageMount').getBoundingClientRect();
-      const videoStage = document.querySelector('#videoStage').getBoundingClientRect();
+      const videoStageElement = document.querySelector('#videoStage');
+      const videoStage = videoStageElement.getBoundingClientRect();
       const video = document.querySelector('#video');
       const sourceWidth = video.videoWidth || 16;
       const sourceHeight = video.videoHeight || 9;
@@ -309,6 +310,10 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
         videoAspectRatio: Number((sourceWidth / sourceHeight).toFixed(3)),
         stageWidth: Math.round(stageMount.width),
         stageHeight: Math.round(stageMount.height),
+        maxWidth: getComputedStyle(videoStageElement).maxWidth,
+        maxHeight: getComputedStyle(videoStageElement).maxHeight,
+        objectFit: getComputedStyle(video).objectFit,
+        cropVisible: videoStage.width > 0 && videoStage.height > 0,
         registrationButtons: registration.length,
         registrationInViewport: registration.filter(node => {
           const rect = node.getBoundingClientRect();
@@ -330,6 +335,7 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
     expect(landscapeMetrics.videoAspectRatio).toBeCloseTo(16 / 9, 2);
     expect(landscapeMetrics.overlappingElements).toEqual([]);
     expect(landscapeMetrics.thumbsHidden).toBeTruthy();
+    expect(landscapeMetrics.cropVisible).toBeTruthy();
     const playbackState = await page.locator('#video').evaluate(video => ({currentTime: video.currentTime, paused: video.paused}));
     expect(playbackState.currentTime).toBeCloseTo(orientationPosition, 2);
     expect(playbackState.paused).toBeTruthy();
@@ -387,32 +393,84 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
     await page.locator('#freeze').evaluate(button => button.click());
   }
   await expect(page.locator('#frameList article')).toHaveCount(3);
+  const positionBeforeThumbnailToggle = await page.locator('#video').evaluate(video => video.currentTime);
+  for (const viewport of [
+    {width: 812, height: 375},
+    {width: 844, height: 390},
+    {width: 932, height: 430}
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(150);
+    await page.locator('#immersivePlayerLayout').evaluate(element => { element.scrollTop = 0; });
+    if (await page.locator('#immersiveThumbsToggle').getAttribute('aria-expanded') === 'true') {
+      await page.locator('#immersiveThumbsToggle').click();
+    }
+    await expect(page.locator('#immersiveThumbsToggle')).toHaveAttribute('aria-expanded', 'false');
+    await capture(page, testInfo,
+      `pr42-mobile-landscape-${viewport.width}x${viewport.height}-thumbnails-hidden.png`,
+      {fullPage: false});
+
+    const stageHidden = await page.locator('#videoStage').boundingBox();
+    await page.locator('#immersiveThumbsToggle').click();
+    await expect(page.locator('#immersiveThumbsToggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#immersiveThumbsToggle')).toContainText('Stilbilleder (3)');
+    await expect(page.locator('#immersiveThumbs')).toHaveClass(/open/);
+    await expect(page.locator('#immersiveThumbs .immersive-thumb')).toHaveCount(3);
+    await expect(page.locator('#immersiveThumbs .immersive-thumb img')).toHaveCount(3);
+    await page.waitForTimeout(50);
+    const stageOpen = await page.locator('#videoStage').boundingBox();
+    expect(stageOpen.width).toBeCloseTo(stageHidden.width, 0);
+    expect(stageOpen.height).toBeCloseTo(stageHidden.height, 0);
+    expect(stageOpen.x).toBeCloseTo(stageHidden.x, 0);
+    expect(stageOpen.y).toBeCloseTo(stageHidden.y, 0);
+    const metric = mobileQaMetrics.landscape.find(item =>
+      item.viewportWidth === viewport.width && item.viewportHeight === viewport.height);
+    if (metric) {
+      metric.thumbnailsOpen = true;
+      metric.stageBeforeThumbnailOpen = {
+        width: Math.round(stageHidden.width),
+        height: Math.round(stageHidden.height),
+        x: Math.round(stageHidden.x),
+        y: Math.round(stageHidden.y)
+      };
+      metric.stageAfterThumbnailOpen = {
+        width: Math.round(stageOpen.width),
+        height: Math.round(stageOpen.height),
+        x: Math.round(stageOpen.x),
+        y: Math.round(stageOpen.y)
+      };
+    }
+    await page.locator('#immersivePlayerLayout').evaluate(element => { element.scrollTop = 0; });
+    await capture(page, testInfo,
+      `pr42-mobile-landscape-${viewport.width}x${viewport.height}-thumbnails-open-3.png`,
+      {fullPage: false});
+  }
+
+  fs.writeFileSync('test-results/pr42/mobile-qa-metrics.json', JSON.stringify(mobileQaMetrics, null, 2));
   await page.setViewportSize({width: 844, height: 390});
   await page.waitForTimeout(150);
-  await page.locator('#immersiveThumbsToggle').click();
-  await expect(page.locator('#immersiveThumbsToggle')).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('#immersiveThumbsToggle')).toContainText('Stilbilleder (3)');
+  if (await page.locator('#immersiveThumbsToggle').getAttribute('aria-expanded') === 'false') {
+    await page.locator('#immersiveThumbsToggle').click();
+  }
   await expect(page.locator('#immersiveThumbs')).toHaveClass(/open/);
-  await expect(page.locator('#immersiveThumbs .immersive-thumb')).toHaveCount(3);
-  await expect(page.locator('#immersiveThumbs .immersive-thumb img')).toHaveCount(3);
   const thumbnailState = await page.locator('#immersiveThumbs .immersive-thumb').evaluateAll(nodes => ({
     times: nodes.map(node => node.querySelector('span')?.textContent),
     imagesLoaded: nodes.every(node => node.querySelector('img')?.naturalWidth > 0),
     selectedCount: nodes.filter(node => node.classList.contains('selected')).length,
     selectedBorder: getComputedStyle(nodes.find(node => node.classList.contains('selected'))).borderTopColor
   }));
-  expect(thumbnailState.times.every(value => /^\d+\.\d{2} s$/.test(value))).toBeTruthy();
+  expect(thumbnailState.times.every(value => /^\d{2}:\d{2}\.\d{3}$/.test(value))).toBeTruthy();
   expect(thumbnailState.imagesLoaded).toBeTruthy();
   expect(thumbnailState.selectedCount).toBe(1);
   expect(thumbnailState.selectedBorder).toBe('rgb(22, 135, 202)');
-  const positionBeforeThumbnailToggle = await page.locator('#video').evaluate(video => video.currentTime);
   await page.locator('#immersivePlayerLayout').evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await capture(page, testInfo, 'pr42-mobile-landscape-844x390-thumbnails-open-3.png', {fullPage: false});
+  await page.locator('#immersiveThumbs').screenshot({
+    path: 'test-results/pr42/pr42-mobile-landscape-844x390-thumbnail-closeup.png',
+    scale: 'css'
+  });
   await page.locator('#immersiveThumbsToggle').click();
   await expect(page.locator('#immersiveThumbsToggle')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#video')).toHaveJSProperty('currentTime', positionBeforeThumbnailToggle);
-  await page.locator('#immersivePlayerLayout').evaluate(element => { element.scrollTop = 0; });
-  await capture(page, testInfo, 'pr42-mobile-landscape-844x390-thumbnails-hidden.png', {fullPage: false});
   await page.locator('#immersiveClose').click();
   await expect(page.locator('#playPause')).toHaveCSS('background-color', 'rgb(0, 80, 136)');
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
