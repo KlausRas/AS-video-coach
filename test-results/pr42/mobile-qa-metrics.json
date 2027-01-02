@@ -3,24 +3,48 @@
     {
       "viewportWidth": 375,
       "viewportHeight": 812,
+      "availableWidth": 329,
+      "availableHeight": 185,
       "videoWidth": 329,
       "videoHeight": 185,
+      "videoAspectRatio": 1.778,
+      "playButton": {
+        "width": 48,
+        "height": 48,
+        "borderRadius": "50%"
+      },
       "registrationButtons": 1,
       "horizontalOverflow": false
     },
     {
       "viewportWidth": 390,
       "viewportHeight": 844,
+      "availableWidth": 344,
+      "availableHeight": 194,
       "videoWidth": 344,
       "videoHeight": 194,
+      "videoAspectRatio": 1.778,
+      "playButton": {
+        "width": 48,
+        "height": 48,
+        "borderRadius": "50%"
+      },
       "registrationButtons": 1,
       "horizontalOverflow": false
     },
     {
       "viewportWidth": 430,
       "viewportHeight": 932,
+      "availableWidth": 384,
+      "availableHeight": 216,
       "videoWidth": 384,
       "videoHeight": 216,
+      "videoAspectRatio": 1.778,
+      "playButton": {
+        "width": 48,
+        "height": 48,
+        "borderRadius": "50%"
+      },
       "registrationButtons": 1,
       "horizontalOverflow": false
     }
@@ -29,32 +53,59 @@
     {
       "viewportWidth": 812,
       "viewportHeight": 375,
-      "videoWidth": 796,
-      "videoHeight": 137,
-      "visibleRegistrationButtons": 5,
-      "visiblePrimaryControls": 10,
+      "availableWidth": 812,
+      "availableHeight": 329,
+      "videoWidth": 407,
+      "videoHeight": 229,
+      "videoAspectRatio": 1.778,
+      "stageWidth": 407,
+      "stageHeight": 229,
+      "registrationButtons": 5,
+      "registrationInViewport": 0,
+      "visibleControls": 10,
       "horizontalOverflow": false,
-      "thumbsHidden": true
+      "overlappingElements": [],
+      "registrationScrollable": true,
+      "thumbsHidden": true,
+      "registrationInViewportAfterScroll": 5
     },
     {
       "viewportWidth": 844,
       "viewportHeight": 390,
-      "videoWidth": 828,
-      "videoHeight": 152,
-      "visibleRegistrationButtons": 5,
-      "visiblePrimaryControls": 10,
+      "availableWidth": 828,
+      "availableHeight": 344,
+      "videoWidth": 433,
+      "videoHeight": 244,
+      "videoAspectRatio": 1.778,
+      "stageWidth": 433,
+      "stageHeight": 244,
+      "registrationButtons": 5,
+      "registrationInViewport": 0,
+      "visibleControls": 10,
       "horizontalOverflow": false,
-      "thumbsHidden": true
+      "overlappingElements": [],
+      "registrationScrollable": true,
+      "thumbsHidden": true,
+      "registrationInViewportAfterScroll": 5
     },
     {
       "viewportWidth": 932,
       "viewportHeight": 430,
-      "videoWidth": 916,
-      "videoHeight": 190,
-      "visibleRegistrationButtons": 5,
-      "visiblePrimaryControls": 10,
+      "availableWidth": 916,
+      "availableHeight": 384,
+      "videoWidth": 504,
+      "videoHeight": 284,
+      "videoAspectRatio": 1.778,
+      "stageWidth": 504,
+      "stageHeight": 284,
+      "registrationButtons": 5,
+      "registrationInViewport": 0,
+      "visibleControls": 10,
       "horizontalOverflow": false,
-      "thumbsHidden": true
+      "overlappingElements": [],
+      "registrationScrollable": true,
+      "thumbsHidden": true,
+      "registrationInViewportAfterScroll": 5
     }
   ]
 }
