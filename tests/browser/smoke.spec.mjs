@@ -563,6 +563,153 @@ test('trainer workflow saves an analysis and swimmers see correct analysis statu
   await expect(page.locator('#savedAnalyses .analysis-detail')).toContainText('Status: Arkiveret');
 });
 
+test('iPad landscape player uses the maximum 16:9 video size', async ({browser, request}, testInfo) => {
+  test.slow();
+  const suffix = Date.now().toString(36).slice(-8);
+  const trainerPassword = 'qa-browser-trainer-123';
+  let trainerUsername = 'qa_browser_trainer';
+  let existingTrainer = await api(request, '/api/login', 'POST', {
+    username: trainerUsername, password: trainerPassword
+  });
+  if (!existingTrainer.response.ok()) {
+    trainerUsername = `qa_ipad_${suffix}`;
+    existingTrainer = await api(request, '/api/register', 'POST', {
+      first: 'QaTræner', initial: 'I', username: trainerUsername, password: trainerPassword, role: 'trainer', team: 'AS1'
+    });
+    expect([201, 409]).toContain(existingTrainer.response.status());
+    if (existingTrainer.response.status() === 201) {
+      await request.post(`/api/bootstrap/approve-first-trainer/${existingTrainer.data.profile.ref}`, {
+        headers: {'x-bootstrap-token': 'qa-fiktiv-bootstrap-token'}
+      });
+      existingTrainer = await api(request, '/api/login', 'POST', {
+        username: trainerUsername, password: trainerPassword
+      });
+    }
+  }
+  expect(existingTrainer.response.ok()).toBeTruthy();
+  const swimmer = await api(request, '/api/register', 'POST', {
+    first: 'QaEmma', initial: 'I', username: `qa_ipad_sw_${suffix}`, password: 'qa-browser-swimmer-123', role: 'swimmer', team: 'AS1'
+  });
+  expect(swimmer.response.ok()).toBeTruthy();
+
+  const context = await browser.newContext({
+    viewport: {width: 1024, height: 768},
+    hasTouch: true,
+    isMobile: false,
+    deviceScaleFactor: 1
+  });
+  const page = await context.newPage();
+  await page.goto('/portal');
+  await page.locator('#login input[name="username"]').fill(trainerUsername);
+  await page.locator('#login input[name="password"]').fill(trainerPassword);
+  await page.locator('#loginSubmit').click();
+  await page.waitForURL('**/app');
+  await page.locator('#coachStudioButton').click();
+  await page.locator('#person').selectOption(swimmer.data.profile.ref);
+  await page.locator('#chooseSwimmer').click();
+  await page.locator('#file').setInputFiles(path.resolve('trainer-test/testvideoer/01_vandret_med_lyd.mp4'));
+  await page.locator('#videoTitle').fill('QA iPad brede audit');
+  await page.locator('#uploadVideo').click();
+  await page.locator('#videoSection').waitFor({state: 'visible'});
+  await page.evaluate(() => {
+    const shell = document.querySelector('#immersivePlayer');
+    if (shell) shell.requestFullscreen = () => Promise.resolve();
+  });
+  await page.locator('#openImmersivePlayer').click();
+  await page.locator('#immersivePlayer').waitFor({state: 'visible'});
+
+  const results = [];
+  for (const viewport of [
+    {width: 1024, height: 768},
+    {width: 1180, height: 820},
+    {width: 1366, height: 1024}
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(400);
+    const metric = await page.evaluate(() => {
+      const layout = document.querySelector('#immersivePlayerLayout');
+      const mount = document.querySelector('#immersiveStageMount');
+      const stage = document.querySelector('#videoStage');
+      const video = document.querySelector('#video');
+      const timeline = document.querySelector('#immersiveEventTimeline');
+      const precision = document.querySelector('.immersive-stage-column>.immersive-precision');
+      const controls = document.querySelector('.immersive-controls');
+      const lr = layout.getBoundingClientRect();
+      const mr = mount.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      const vr = video.getBoundingClientRect();
+      const ls = getComputedStyle(layout);
+      const ss = getComputedStyle(stage);
+      const vs = getComputedStyle(video);
+      const paddingX = parseFloat(ls.paddingLeft) + parseFloat(ls.paddingRight);
+      const paddingY = parseFloat(ls.paddingTop) + parseFloat(ls.paddingBottom);
+      const availableWidth = lr.width - paddingX;
+      const visibleRows = Array.from(layout.children).filter(element => {
+        if (element === mount) return false;
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && getComputedStyle(element).display !== 'none';
+      });
+      const gap = parseFloat(ls.rowGap) || parseFloat(ls.gap) || 0;
+      const reservedHeight = [timeline, precision, controls].reduce((sum, element) =>
+        sum + (element?.getBoundingClientRect().height || 0), 0);
+      const availableHeight = Math.max(1, lr.height - paddingY - reservedHeight - gap * 5);
+      const sourceWidth = video.videoWidth || 16;
+      const sourceHeight = video.videoHeight || 9;
+      const scale = Math.min(availableWidth / sourceWidth, availableHeight / sourceHeight);
+      const actualRowHeight = [timeline, precision, controls].reduce((sum, element) =>
+        sum + element.getBoundingClientRect().height, 0);
+      const primaryButtons = Array.from(controls.querySelectorAll('button'))
+        .filter(button => button.getClientRects().length);
+      const primaryInViewport = primaryButtons.filter(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
+      }).length;
+      return {
+        viewportWidth: innerWidth,
+        viewportHeight: innerHeight,
+        layoutWidth: Math.round(lr.width),
+        layoutHeight: Math.round(lr.height),
+        availableWidth: Math.round(availableWidth),
+        availableHeight: Math.round(availableHeight),
+        videoWidth: Math.round(vr.width),
+        videoHeight: Math.round(vr.height),
+        videoLeftGap: Math.round(vr.left - lr.left),
+        videoRightGap: Math.round(lr.right - vr.right),
+        videoAspectRatio: Number((sourceWidth / sourceHeight).toFixed(3)),
+        intrinsicWidth: sourceWidth,
+        intrinsicHeight: sourceHeight,
+        stageWidth: Math.round(sr.width),
+        stageHeight: Math.round(sr.height),
+        mountWidth: Math.round(mr.width),
+        mountHeight: Math.round(mr.height),
+        stageMaxWidth: ss.maxWidth,
+        stageMaxHeight: ss.maxHeight,
+        objectFit: vs.objectFit,
+        horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+        maxWidthFromLayout: Math.floor(sourceWidth * scale),
+        maxHeightFromLayout: Math.floor(sourceHeight * scale),
+        visibleControlRowHeight: Math.round(actualRowHeight),
+        primaryControls: primaryButtons.length,
+        primaryControlsInViewport: primaryInViewport
+      };
+    });
+    expect(metric.horizontalOverflow).toBeFalsy();
+    expect(metric.videoAspectRatio).toBeCloseTo(16 / 9, 2);
+    expect(metric.primaryControls).toBeGreaterThanOrEqual(9);
+    expect(metric.primaryControlsInViewport).toBe(metric.primaryControls);
+    expect(metric.videoWidth).toBeLessThanOrEqual(metric.availableWidth);
+    results.push(metric);
+    fs.mkdirSync('test-results/pr42', {recursive: true});
+    await page.screenshot({
+      path: `test-results/pr42/pr42-ipad-${viewport.width}x${viewport.height}.png`,
+      fullPage: false,
+      scale: 'css'
+    });
+  }
+  fs.writeFileSync('test-results/pr42/ipad-maximum-metrics.json', JSON.stringify(results, null, 2));
+  await context.close();
+});
+
 test('swimmer dashboard exposes a home page and five personal sections', async ({page, request}) => {
   const suffix = Date.now().toString(36).slice(-8);
   const swimmer = await api(request, '/api/register', 'POST', {

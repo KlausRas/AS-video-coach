@@ -733,11 +733,34 @@ window.addEventListener('DOMContentLoaded',()=>{
     const desiredHeight=sourceWidth>0?desiredWidth*(sourceHeight/sourceWidth):desiredWidth*9/16;
     const layoutHeight=layout?.height||document.documentElement.clientHeight;
     const iPadLayout=isIPadLayout();
-    const availableHeight=iPadLayout
-     ?Math.max(180,layoutHeight-44-44-52-44-36)
-     :Math.max(240,layoutHeight-24-34-28-52-40-32);
-    const mountedHeight=Math.min(desiredHeight,availableHeight);
-    const mountedWidth=Math.min(desiredWidth,mountedHeight*(sourceWidth/sourceHeight));
+    let mountedHeight;
+    let mountedWidth;
+    if(iPadLayout){
+     const layoutElement=$('immersivePlayerLayout');
+     const layoutStyle=getComputedStyle(layoutElement);
+     const paddingY=parseFloat(layoutStyle.paddingTop)+parseFloat(layoutStyle.paddingBottom);
+     const paddingX=parseFloat(layoutStyle.paddingLeft)+parseFloat(layoutStyle.paddingRight);
+     const gap=parseFloat(layoutStyle.rowGap)||parseFloat(layoutStyle.gap)||0;
+     const primaryRows=[
+      $('immersiveEventTimeline'),
+      document.querySelector('.immersive-stage-column>.immersive-precision'),
+      document.querySelector('.immersive-controls')
+     ];
+     const reservedHeight=primaryRows.reduce((sum,element)=>{
+      if(!element)return sum;
+      const rect=element.getBoundingClientRect();
+      return sum+(rect.height>0?rect.height:0);
+     },0);
+     const availableHeight=Math.max(1,layoutElement.clientHeight-paddingY-reservedHeight-gap*5);
+     const availableWidth=Math.max(1,layoutElement.clientWidth-paddingX);
+     const scale=Math.min(availableWidth/sourceWidth,availableHeight/sourceHeight);
+     mountedWidth=Math.max(1,Math.floor(sourceWidth*scale));
+     mountedHeight=Math.max(1,Math.floor(sourceHeight*scale));
+    }else{
+     const availableHeight=Math.max(240,layoutHeight-24-34-28-52-40-32);
+     mountedHeight=Math.min(desiredHeight,availableHeight);
+     mountedWidth=Math.min(desiredWidth,mountedHeight*(sourceWidth/sourceHeight));
+    }
     mountEl.style.height=`${Math.round(mountedHeight)}px`;
     mountEl.style.width=`${Math.round(mountedWidth)}px`;
     mountEl.style.margin=`0 auto`;
