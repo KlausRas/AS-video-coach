@@ -14,10 +14,10 @@ async function api(request, route, method = 'GET', payload, headers = {}) {
 async function capture(page, testInfo, name, {fullPage = true} = {}) {
   if (name.startsWith('pr42-')) {
     fs.mkdirSync('test-results/pr42', {recursive: true});
-    await page.screenshot({path: `test-results/pr42/${name}`, fullPage});
+    await page.screenshot({path: `test-results/pr42/${name}`, fullPage, scale: 'css'});
   }
   await testInfo.attach(name, {
-    body: await page.screenshot({fullPage}),
+    body: await page.screenshot({fullPage, scale: 'css'}),
     contentType: 'image/png'
   });
 }
